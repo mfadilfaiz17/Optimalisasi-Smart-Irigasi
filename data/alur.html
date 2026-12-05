@@ -13,7 +13,7 @@
     <a href='index.html' class='nav-btn'>Dashboard &amp; CSV</a>
     <a href='alur.html' class='nav-btn active' aria-current='page'>Alur Sawah</a>
   </nav>
-  <div class='conn-pill' id='connWrap'><span id='connBadge'>Offline</span></div>
+  <div class='conn-pill' id='connWrap'><svg class='icon i-off' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="m3 3 8.735 8.735m0 0a.374.374 0 1 1 .53.53m-.53-.53.53.53m0 0L21 21M14.652 9.348a3.75 3.75 0 0 1 0 5.304m2.121-7.425a6.75 6.75 0 0 1 0 9.546m2.121-11.667c3.808 3.807 3.808 9.98 0 13.788m-9.546-4.242a3.733 3.733 0 0 1-1.06-2.122m-1.061 4.243a6.75 6.75 0 0 1-1.625-6.929m-.496 9.05c-3.068-3.067-3.664-7.67-1.79-11.334M12 12h.008v.008H12V12Z"/></svg><svg class='icon i-live' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M9.348 14.652a3.75 3.75 0 0 1 0-5.304m5.304 0a3.75 3.75 0 0 1 0 5.304m-7.425 2.121a6.75 6.75 0 0 1 0-9.546m9.546 0a6.75 6.75 0 0 1 0 9.546M5.106 18.894c-3.808-3.807-3.808-9.98 0-13.788m13.788 0c3.808 3.807 3.808 9.98 0 13.788M12 12h.008v.008H12V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/></svg><svg class='icon i-sim' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 0 1 0 .656l-5.603 3.113a.375.375 0 0 1-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112Z"/></svg><span id='connBadge'>Offline</span></div>
 </div>
 
 <main class='wrap'>
@@ -21,12 +21,12 @@
 
   <div class='panel toolbar'>
     <div class='mode-group' id='modeGroup'>
-      <button type='button' class='mode-btn active' data-mode='LIVE'>Live</button>
-      <button type='button' class='mode-btn' data-mode='STANDBY'>Standby</button>
-      <button type='button' class='mode-btn' data-mode='NORMAL'>Normal</button>
-      <button type='button' class='mode-btn' data-mode='DRY_RUN_AIR'>Air Habis</button>
-      <button type='button' class='mode-btn' data-mode='OVERCURRENT'>Overcurrent</button>
-      <button type='button' class='mode-btn' data-mode='DRY_RUN'>Dry Run</button>
+      <button type='button' class='mode-btn active' data-mode='LIVE'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M9.348 14.652a3.75 3.75 0 0 1 0-5.304m5.304 0a3.75 3.75 0 0 1 0 5.304m-7.425 2.121a6.75 6.75 0 0 1 0-9.546m9.546 0a6.75 6.75 0 0 1 0 9.546M5.106 18.894c-3.808-3.807-3.808-9.98 0-13.788m13.788 0c3.808 3.807 3.808 9.98 0 13.788M12 12h.008v.008H12V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/></svg>Live</button>
+      <button type='button' class='mode-btn' data-mode='STANDBY'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M14.25 9v6m-4.5 0V9M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>Standby</button>
+      <button type='button' class='mode-btn' data-mode='NORMAL'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 0 1 0 .656l-5.603 3.113a.375.375 0 0 1-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112Z"/></svg>Normal</button>
+      <button type='button' class='mode-btn' data-mode='DRY_RUN_AIR'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 0 0 4.5 4.5H18a3.75 3.75 0 0 0 1.332-7.257 3 3 0 0 0-3.758-3.848 5.25 5.25 0 0 0-10.233 2.33A4.502 4.502 0 0 0 2.25 15Z"/></svg>Air Habis</button>
+      <button type='button' class='mode-btn' data-mode='OVERCURRENT'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg>Overcurrent</button>
+      <button type='button' class='mode-btn' data-mode='DRY_RUN'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>Dry Run</button>
     </div>
     <span id='uptimeText' class='uptime'>0 ms</span>
   </div>
@@ -73,8 +73,8 @@
       <circle cx='290' cy='428' r='20' fill='#e9eef2'/>
       <g class='impeller' stroke='#234' stroke-width='5' stroke-linecap='round'><path d='M290 412V444M274 428H306'/></g>
       <g class='bubbles' fill='#fff' stroke='#2f9fe0'><circle cx='262' cy='388' r='6'/><circle cx='282' cy='376' r='4'/><circle cx='305' cy='386' r='5'/></g>
-      <path class='spark' d='M335 372l-12 24h11l-8 22 25-31h-12l9-15Z' fill='#ffd000' stroke='#d62828' stroke-width='2'/>
-      <g class='lock'><path d='M232 394v-8a9 9 0 0 1 18 0v8' fill='none' stroke='#b00020' stroke-width='4'/><rect x='228' y='392' width='26' height='20' rx='4' fill='#b00020'/></g>
+      <g class='spark'><circle cx='338' cy='386' r='19' fill='#fef3c7'/><svg x='324' y='372' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke='#b91c1c' stroke-width='2'><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg></g>
+      <g class='lock'><circle cx='240' cy='397' r='19' fill='#fff'/><svg x='226' y='383' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke='#b91c1c' stroke-width='2'><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z"/></svg></g>
       <text x='292' y='494' class='lbl' text-anchor='middle'>POMPA</text>
     </g>
 
@@ -107,7 +107,7 @@
     <path class='cable' d='M550 285H430Q390 290 334 410'/>
     <path class='power-flow pump-power' d='M550 285H430Q390 290 334 410'/>
     <circle cx='625' cy='135' r='9' fill='#4b5563'/>
-    <g class='wifi' fill='none' stroke='#2563eb' stroke-width='4' stroke-linecap='round'><path d='M710 175q14 15 0 30'/><path d='M723 163q27 27 0 54'/><path d='M736 151q40 39 0 78'/></g>
+    <g class='wifi'><svg x='706' y='165' width='48' height='48' viewBox='0 0 24 24' fill='none' stroke='#1d4ed8' stroke-width='2'><path stroke-linecap="round" stroke-linejoin="round" d="M8.288 15.038a5.25 5.25 0 0 1 7.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 0 1 1.06 0Z"/></svg></g>
     <g class='hot' data-info='box' tabindex='0' role='button' aria-label='Box sistem IoT di tiang tengah sawah'>
       <rect x='550' y='145' width='150' height='155' rx='12' fill='#e5e7eb' stroke='#4b5563' stroke-width='4'/>
       <rect x='550' y='145' width='150' height='28' rx='10' fill='#374151'/>
@@ -127,7 +127,7 @@
     <g class='hot' data-info='phone' tabindex='0' role='button' aria-label='Notifikasi WhatsApp'>
       <rect x='835' y='20' width='148' height='150' rx='16' fill='#1f2937'/>
       <rect x='843' y='34' width='132' height='122' rx='7' fill='#ece5dd'/>
-      <text x='909' y='54' class='lbl dark' text-anchor='middle'>WhatsApp</text>
+      <svg x='852' y='40' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='#111827' stroke-width='2'><path stroke-linecap="round" stroke-linejoin="round" d="M8.625 9.75a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H8.25m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H12m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0h-.375m-13.5 3.01c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.184-4.183a1.14 1.14 0 0 1 .778-.332 48.294 48.294 0 0 0 5.83-.498c1.585-.233 2.708-1.626 2.708-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z"/></svg><text x='917' y='54' class='lbl dark' text-anchor='middle'>WhatsApp</text>
       <g class='bubble'><rect x='849' y='66' width='120' height='62' rx='8' fill='#dcf8c6'/><text x='855' y='86' class='msg'>[SMART IRIGASI]</text><text id='waText1' x='855' y='103' class='msg'>--</text></g>
     </g>
   </svg>

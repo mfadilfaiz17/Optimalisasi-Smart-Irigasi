@@ -120,3 +120,11 @@
 .info dl div { display: grid; grid-template-columns: 110px 1fr; gap: 8px; padding: 4px 0; }
 .info dt { color: #6b7280; }
 .info dd { margin: 0; }
+
+/* Heroicons outline, khusus halaman animasi */
+.icon { width: 18px; height: 18px; flex: none; }
+.conn-pill .dot { display: none; }
+.mode-btn { display: inline-flex; align-items: center; gap: 6px; }
+.conn-pill .i-live, .conn-pill .i-sim { display: none; }
+.conn-pill.live .i-off, .conn-pill.sim .i-off { display: none; }
+.conn-pill.live .i-live, .conn-pill.sim .i-sim { display: block; }

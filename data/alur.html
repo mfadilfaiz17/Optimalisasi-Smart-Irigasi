@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang='id'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Alur Sawah - Irigasi Cerdas</title>
+<link rel='stylesheet' href='style.css'>
+<link rel='stylesheet' href='alur.css'>
+</head>
+<body>
+<div class='topbar'>
+  <nav class='nav-links'>
+    <a href='index.html' class='nav-btn'>Dashboard &amp; CSV</a>
+    <a href='alur.html' class='nav-btn active' aria-current='page'>Alur Sawah</a>
+  </nav>
+  <div class='conn-pill' id='connWrap'><span id='connBadge'>Offline</span></div>
+</div>
+
+<main class='wrap'>
+  <h1>Alur Irigasi Sawah IoT</h1>
+
+  <div class='panel toolbar'>
+    <div class='mode-group' id='modeGroup'>
+      <button type='button' class='mode-btn active' data-mode='LIVE'>Live</button>
+      <button type='button' class='mode-btn' data-mode='STANDBY'>Standby</button>
+      <button type='button' class='mode-btn' data-mode='NORMAL'>Normal</button>
+      <button type='button' class='mode-btn' data-mode='DRY_RUN_AIR'>Air Habis</button>
+      <button type='button' class='mode-btn' data-mode='OVERCURRENT'>Overcurrent</button>
+      <button type='button' class='mode-btn' data-mode='DRY_RUN'>Dry Run</button>
+    </div>
+    <span id='uptimeText' class='uptime'>0 ms</span>
+  </div>
+
+  <div class='scene-wrap'>
+  <svg id='scene' class='soil-ok led-yellow paused' viewBox='0 0 1000 560' role='group' aria-label='Animasi sawah dan sistem irigasi IoT'>
+    <rect class='sky' width='1000' height='300' fill='#bfe3fb'/>
+    <g class='sun'><circle cx='90' cy='75' r='36' fill='#ffd54a'/></g>
+    <g class='cloud c1' fill='#fff'><ellipse cx='230' cy='70' rx='48' ry='18'/><ellipse cx='260' cy='58' rx='30' ry='20'/></g>
+    <g class='cloud c2' fill='#fff' opacity='.85'><ellipse cx='700' cy='55' rx='52' ry='16'/><ellipse cx='675' cy='45' rx='28' ry='18'/></g>
+    <g class='birds' fill='none' stroke='#345' stroke-width='2'><path d='M350 105q8-9 16 0q8-9 16 0'/><path d='M392 85q6-7 12 0q6-7 12 0'/></g>
+    <path d='M0 270L150 140L290 250L430 130L600 260L780 150L1000 265V300H0Z' fill='#7fa9b8'/>
+    <path d='M0 270Q200 215 420 262T1000 245V310H0Z' fill='#5f9e6a'/>
+    <rect y='270' width='1000' height='290' fill='#79b356'/>
+
+    <g class='hot' data-info='field' tabindex='0' role='button' aria-label='Petak sawah'>
+      <path class='soil' d='M330 310H985V545H300Z'/>
+      <path class='puddle' d='M345 325H972V532H320Z' fill='#6cc3e8'/>
+      <g class='cracks' fill='none' stroke='#8a6035' stroke-width='2'><path d='M380 520l30-18 12 14 28-9M700 525l24-16 30 10M860 355l22 14 25-8M440 350l18 12 26-6'/></g>
+      <g id='rice'></g>
+    </g>
+
+    <g class='hot' data-info='river' tabindex='0' role='button' aria-label='Sungai dan pelampung air'>
+      <path d='M0 280H205Q250 390 215 470T250 560H0Z' fill='#a58a60'/>
+      <g class='river-water'>
+        <path d='M0 295H190Q232 390 198 470T230 560H0Z' fill='#3aa0d8'/>
+        <g class='waves' fill='none' stroke='#d5f1ff' stroke-width='3' stroke-linecap='round'><path d='M25 340q15-8 30 0t30 0M85 410q15-8 30 0t30 0M20 485q15-8 30 0t30 0M95 530q15-8 30 0t30 0'/></g>
+      </g>
+      <g class='rocks' fill='#77706a'><ellipse cx='60' cy='430' rx='24' ry='13'/><ellipse cx='135' cy='505' rx='30' ry='15'/><ellipse cx='110' cy='360' rx='18' ry='10'/></g>
+      <g class='float'><g class='bob'><line x1='160' y1='352' x2='160' y2='388' stroke='#333' stroke-width='3'/><circle cx='160' cy='392' r='13' fill='#ff7a30' stroke='#fff' stroke-width='3'/></g></g>
+      <text x='20' y='315' class='lbl'>SUNGAI</text>
+      
+    </g>
+
+    <path class='pipe' d='M130 460L270 425'/>
+    <path class='flow' d='M130 460L270 425'/>
+    <path class='pipe' d='M290 400V300H870M470 300V355M780 300V355'/>
+    <path class='flow' d='M290 400V300H870M470 300V355M780 300V355'/>
+    <g class='spray' fill='none' stroke='#2f9fe0' stroke-width='4' stroke-linecap='round'><path d='M470 356q-30 5-42 48M470 356v55M470 356q30 5 42 48M780 356q-30 5-42 48M780 356v55M780 356q30 5 42 48'/></g>
+
+    <g class='hot' data-info='pump' tabindex='0' role='button' aria-label='Pompa air'>
+      <rect x='238' y='458' width='108' height='14' rx='4' fill='#6b6f73'/>
+      <rect x='250' y='398' width='84' height='60' rx='12' class='pump-body'/>
+      <circle cx='290' cy='428' r='20' fill='#e9eef2'/>
+      <g class='impeller' stroke='#234' stroke-width='5' stroke-linecap='round'><path d='M290 412V444M274 428H306'/></g>
+      <g class='bubbles' fill='#fff' stroke='#2f9fe0'><circle cx='262' cy='388' r='6'/><circle cx='282' cy='376' r='4'/><circle cx='305' cy='386' r='5'/></g>
+      <path class='spark' d='M335 372l-12 24h11l-8 22 25-31h-12l9-15Z' fill='#ffd000' stroke='#d62828' stroke-width='2'/>
+      <g class='lock'><path d='M232 394v-8a9 9 0 0 1 18 0v8' fill='none' stroke='#b00020' stroke-width='4'/><rect x='228' y='392' width='26' height='20' rx='4' fill='#b00020'/></g>
+      <text x='292' y='494' class='lbl' text-anchor='middle'>POMPA</text>
+    </g>
+
+    <g class='scarecrow'><path d='M900 450V370M870 392H930' stroke='#6b4a2b' stroke-width='6'/><path d='M880 388h40l-8 38h-24Z' fill='#c8553d'/><circle cx='900' cy='368' r='13' fill='#f2d09b'/><path d='M878 362h44l-22-22Z' fill='#b58a3c'/></g>
+    <g class='farmer'><path d='M384 478l-8 30M398 478l8 30' stroke='#333' stroke-width='6'/><rect x='378' y='444' width='26' height='38' rx='9' fill='#2d6cdf'/><circle cx='391' cy='432' r='11' fill='#e8b98a'/><path d='M367 429h48l-24-20Z' fill='#d9ae52'/><path class='hoe' d='M402 458l30 38h12' fill='none' stroke='#6b4a2b' stroke-width='5'/></g>
+
+    <path class='signal-wire' d='M545 470Q600 495 620 440V330'/>
+    <g class='hot' data-info='sensor' tabindex='0' role='button' aria-label='Sensor kelembapan tanah'>
+      <path d='M537 480v38M553 480v38' stroke='#c9a227' stroke-width='5'/>
+      <rect x='530' y='455' width='30' height='28' rx='5' fill='#1f2937'/>
+      <circle class='ping' cx='545' cy='469' r='5' fill='#4ade80'/>
+      <rect x='496' y='522' width='100' height='22' rx='6' fill='#fff'/>
+      <text x='546' y='538' class='lbl dark' text-anchor='middle'>SENSOR</text>
+    </g>
+
+    <ellipse cx='625' cy='482' rx='40' ry='10' fill='#6b6f73'/>
+    <rect x='617' y='135' width='16' height='345' fill='#8d949c'/>
+    <g class='hot' data-info='power' tabindex='0' role='button' aria-label='Stop kontak rumah dan adaptor 12 volt'>
+      <rect x='808' y='213' width='164' height='76' fill='#f3e2c7' stroke='#8a6a45' stroke-width='3'/>
+      <path d='M796 216L890 178L984 216Z' fill='#b4533c'/>
+      <text x='890' y='229' class='lbl dark' text-anchor='middle'>LISTRIK RUMAH</text>
+      <rect x='818' y='237' width='32' height='32' rx='5' fill='#fff' stroke='#374151' stroke-width='2'/>
+      <circle cx='828' cy='253' r='3' fill='#111827'/><circle cx='840' cy='253' r='3' fill='#111827'/>
+      <path d='M834 253C850 282 862 253 876 253' fill='none' stroke='#111827' stroke-width='4'/>
+      <rect x='876' y='239' width='88' height='28' rx='5' fill='#111827'/>
+      <text x='920' y='257' class='chip' text-anchor='middle'>ADAPTOR 12V</text>
+    </g>
+    <path class='cable' d='M920 267V282H700'/>
+    <path class='power-flow' d='M920 267V282H700'/>
+    <path class='cable' d='M550 285H430Q390 290 334 410'/>
+    <path class='power-flow pump-power' d='M550 285H430Q390 290 334 410'/>
+    <circle cx='625' cy='135' r='9' fill='#4b5563'/>
+    <g class='wifi' fill='none' stroke='#2563eb' stroke-width='4' stroke-linecap='round'><path d='M710 175q14 15 0 30'/><path d='M723 163q27 27 0 54'/><path d='M736 151q40 39 0 78'/></g>
+    <g class='hot' data-info='box' tabindex='0' role='button' aria-label='Box sistem IoT di tiang tengah sawah'>
+      <rect x='550' y='145' width='150' height='155' rx='12' fill='#e5e7eb' stroke='#4b5563' stroke-width='4'/>
+      <rect x='550' y='145' width='150' height='28' rx='10' fill='#374151'/>
+      <text x='612' y='164' class='lbl' text-anchor='middle'>BOX IoT</text>
+      <circle id='boxLed' cx='682' cy='159' r='7'/>
+      <rect x='560' y='182' width='130' height='46' rx='4' fill='#14532d'/>
+      <text id='lcd1' x='567' y='201' class='lcd'>SISTEM IRIGASI</text>
+      <text id='lcd2' x='567' y='219' class='lcd'>Menunggu...</text>
+      <rect x='560' y='237' width='62' height='24' rx='3' fill='#111827'/>
+      <text x='591' y='253' class='chip' text-anchor='middle'>ESP32</text>
+      <rect class='relay' x='628' y='237' width='62' height='24' rx='3'/>
+      <text x='659' y='253' class='chip' text-anchor='middle'>RELAY</text>
+      <rect x='560' y='267' width='130' height='24' rx='3' fill='#6d28d9'/>
+      <text x='625' y='283' class='chip' text-anchor='middle'>INA219</text>
+    </g>
+
+    <g class='hot' data-info='phone' tabindex='0' role='button' aria-label='Notifikasi WhatsApp'>
+      <rect x='835' y='20' width='148' height='150' rx='16' fill='#1f2937'/>
+      <rect x='843' y='34' width='132' height='122' rx='7' fill='#ece5dd'/>
+      <text x='909' y='54' class='lbl dark' text-anchor='middle'>WhatsApp</text>
+      <g class='bubble'><rect x='849' y='66' width='120' height='62' rx='8' fill='#dcf8c6'/><text x='855' y='86' class='msg'>[SMART IRIGASI]</text><text id='waText1' x='855' y='103' class='msg'>--</text></g>
+    </g>
+  </svg>
+  </div>
+  <p class='hint'>Klik komponen pada gambar untuk melihat fungsinya. Di layar kecil, geser gambar ke samping.</p>
+
+  <section id='infoPanel' class='panel info' aria-live='polite'>
+    <h2 id='infoTitle'>Box Sistem IoT</h2>
+    <p id='infoDesc'></p>
+    <h3 id='infoStatus'>Menunggu data</h3>
+    <dl id='infoRows'></dl>
+  </section>
+
+</main>
+<script src='alur.js'></script>
+</body>
+</html>

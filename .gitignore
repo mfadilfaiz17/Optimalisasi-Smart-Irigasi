@@ -1,0 +1,5 @@
+# Hanya data/ dan src/ yang di-push
+/*
+!/.gitignore
+!/data/
+!/src/

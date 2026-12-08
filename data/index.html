@@ -9,10 +9,12 @@
 <body class="page-dash">
     <div class="topbar">
         <nav class="nav-links">
-            <a href="index.html" class="nav-btn active" aria-current="page">Dashboard &amp; CSV</a>
-            <a href="alur.html" class="nav-btn">Alur Sawah</a>
+            <a href="index.html" class="nav-btn active" aria-current="page">Dashboard</a>
+            <a href="alur.html" class="nav-btn">Alur Sistem</a>
         </nav>
-        <div class="conn-pill" id="connWrap"><span class="dot"></span><span id="connBadge">Offline</span></div>
+        <button type="button" class="btn-csv" onclick="downloadCSV()" aria-label="Unduh laporan CSV" title="Unduh laporan CSV">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg><span class="txt">CSV</span>
+        </button>
     </div>
 
     <main class="wrap">
@@ -24,26 +26,22 @@
                 <div class="nilai"><span id="val_tanah">0</span> %</div>
             </div>
             <div class="card">
-                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0891b2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>Air Sungai</h2>
+                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#17a2b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>Air Sungai</h2>
                 <div class="nilai" id="val_air">Memuat...</div>
             </div>
             <div class="card">
-                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>Arus Pompa</h2>
+                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffc107" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>Arus Pompa</h2>
                 <div class="nilai"><span id="val_arus">0.000</span> A</div>
             </div>
             <div class="card">
-                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>Status Pompa</h2>
+                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc3545" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>Status Pompa</h2>
                 <div class="nilai" id="val_pompa">MATI</div>
             </div>
             <div class="card">
-                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Diagnosis Sistem</h2>
+                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6f42c1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Diagnosis Sistem</h2>
                 <div class="nilai" id="val_diagnosis">STANDBY</div>
             </div>
         </div>
-
-        <button type="button" class="btn-download" onclick="downloadCSV()">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>Unduh Laporan Data (.CSV)
-        </button>
 
         <div class="panel table-container">
             <div class="table-head">

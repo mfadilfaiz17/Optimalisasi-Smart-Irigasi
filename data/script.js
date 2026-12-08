@@ -1,10 +1,6 @@
 let dataLog = [["No", "Waktu", "Uptime (ms)", "Kelembapan Tanah (%)", "Status Air", "Arus Pompa (A)", "Status Pompa", "Diagnosis Sistem"]];
 let sedangFetch = false;
 
-function setKoneksi(kelas, teks) {
-    document.getElementById('connWrap').className = 'conn-pill ' + kelas;
-    document.getElementById('connBadge').textContent = teks;
-}
 const INTERVAL_UPDATE_MS = 1000;
 
 async function ambilDataSensor() {
@@ -26,7 +22,6 @@ async function ambilDataSensor() {
 
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const data = await response.json();
-        setKoneksi('live', 'Live ESP32');
 
         const arusFormatted = Number(data.arus).toFixed(3);
         document.getElementById("val_tanah").innerText = data.tanah;
@@ -60,7 +55,6 @@ async function ambilDataSensor() {
             tbody.deleteRow(tbody.rows.length - 1);
         }
     } catch (err) {
-        setKoneksi('', dataLog.length > 1 ? 'Offline (data terakhir)' : 'Offline');
         console.warn("Menunggu respons ESP32:", err.message);
     } finally {
         clearTimeout(timeoutId);

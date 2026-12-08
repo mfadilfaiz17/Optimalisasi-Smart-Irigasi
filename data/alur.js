@@ -51,10 +51,7 @@ let sesi = 0;
 let halamanLCD = 0;
 let isiPanel = '';
 
-function setKoneksi(kelas, teks) {
-    $('connWrap').className = 'conn-pill ' + kelas;
-    $('connBadge').textContent = teks;
-}
+function setKoneksi() {}
 
 function tampilkanInfo() {
     const info = INFO[dipilih];

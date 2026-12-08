@@ -1,18 +1,17 @@
-/* Gaya bersama untuk Dashboard dan Alur Sawah */
+/* Gaya bersama Dashboard dan Alur Sistem. Ukuran mobile mengikuti docs/DESIGN.md */
 * { box-sizing: border-box; }
 html { overflow-y: scroll; }
 body { font-family: Arial, sans-serif; background: #f4f7f6; color: #111827; margin: 0; padding: 16px 10px 40px; }
 
 .topbar, .wrap { max-width: 1000px; margin: 0 auto; }
 .topbar, .panel { background: #fff; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,.08); padding: 12px 16px; }
-.topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
-.nav-links { display: flex; flex-wrap: wrap; gap: 6px; }
-.nav-btn { text-decoration: none; border: 1px solid #dee2e6; background: #f1f3f5; color: #222; border-radius: 6px; font-size: 13px; font-weight: 600; padding: 0 14px; min-height: 44px; display: inline-flex; align-items: center; }
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.nav-links { display: flex; gap: 6px; }
+.nav-btn { text-decoration: none; border: 1px solid #dee2e6; background: #f1f3f5; color: #222; border-radius: 6px; font-size: 13px; font-weight: 600; padding: 0 14px; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
 .nav-btn.active { background: #2563eb; border-color: #2563eb; color: #fff; }
-.conn-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 20px; background: #fde8e8; color: #9b1c1c; }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.conn-pill.live { background: #e6f4ea; color: #1e7e34; }
-.conn-pill.sim { background: #fff3cd; color: #856404; }
+.btn-csv { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; background: #16a34a; color: #fff; border: 0; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.btn-csv:hover { background: #15803d; }
+.btn-csv svg { flex: none; }
 h1 { text-align: center; font-size: 1.4rem; margin: 16px 0 12px; }
 
 /* Dashboard */
@@ -23,13 +22,34 @@ h1 { text-align: center; font-size: 1.4rem; margin: 16px 0 12px; }
 .card svg { vertical-align: -5px; margin-right: 5px; }
 .nilai { font-size: 24px; font-weight: bold; color: #2563eb; }
 #val_diagnosis { font-size: 18px; }
-.btn-download { margin-top: 20px; min-height: 48px; width: 100%; max-width: 350px; background: #16a34a; color: #fff; border: 0; border-radius: 6px; font-size: 15px; font-weight: bold; cursor: pointer; }
-.btn-download:hover { background: #15803d; }
-.btn-download svg { vertical-align: -3px; margin-right: 5px; }
-.table-container { margin-top: 20px; overflow-x: auto; }
+.table-container { margin-top: 16px; overflow-x: auto; }
 .table-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
 .table-head h3 { margin: 0; font-size: 16px; }
 .table-head span { font-size: 13px; color: #666; }
 table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
 th, td { padding: 10px; border-bottom: 1px solid #eee; text-align: center; color: #555; }
 th { background: #f8f9fa; color: #111827; }
+
+/* Mobile (< 640 px): padding 16, satu kolom, teks 12-18 px */
+@media (max-width: 640px) {
+    body { padding: 12px 0 32px; }
+    .topbar, .wrap { margin-left: 16px; margin-right: 16px; }
+    .topbar { padding: 8px 10px; gap: 6px; }
+    .nav-links { gap: 4px; }
+    .nav-btn, .btn-csv { font-size: 12px; padding: 0 10px; }
+    .btn-csv .txt { display: none; }
+    .btn-csv { padding: 0 12px; }
+    h1 { font-size: 1.1rem; margin: 12px 0 10px; }
+    .container { gap: 8px; }
+    .card { flex: 1 1 100%; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; text-align: left; }
+    .card h2 { margin: 0; font-size: 14px; }
+    .card svg { width: 18px; height: 18px; margin-right: 6px; }
+    .nilai { font-size: 18px; }
+    #val_diagnosis { font-size: 14px; text-align: right; }
+    .panel { padding: 10px 12px; }
+    .table-container { margin-top: 12px; }
+    .table-head h3 { font-size: 14px; }
+    .table-head span { font-size: 12px; }
+    table { font-size: 12px; }
+    th, td { padding: 8px 6px; white-space: nowrap; }
+}

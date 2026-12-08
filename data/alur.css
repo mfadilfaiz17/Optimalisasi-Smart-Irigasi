@@ -102,7 +102,6 @@
 @keyframes tilt { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
 @keyframes pop { from { opacity: 0; } to { opacity: 1; } }
 
-@media (max-width: 640px) { #scene { width: 760px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* panel deskripsi */
@@ -123,8 +122,23 @@
 
 /* Heroicons outline, khusus halaman animasi */
 .icon { width: 18px; height: 18px; flex: none; }
-.conn-pill .dot { display: none; }
 .mode-btn { display: inline-flex; align-items: center; gap: 6px; }
-.conn-pill .i-live, .conn-pill .i-sim { display: none; }
-.conn-pill.live .i-off, .conn-pill.sim .i-off { display: none; }
-.conn-pill.live .i-live, .conn-pill.sim .i-sim { display: block; }
+
+/* Mobile (< 640 px), mengikuti docs/DESIGN.md */
+@media (max-width: 640px) {
+    .panel.toolbar { padding: 8px 10px; gap: 6px; margin-bottom: 8px; }
+    .panel.toolbar { display: block; }
+    .mode-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 100%; }
+    .uptime { display: block; margin-top: 6px; text-align: right; }
+    .mode-btn { font-size: 11px; padding: 0 4px; gap: 3px; min-height: 40px; justify-content: center; white-space: nowrap; }
+    .icon { width: 16px; height: 16px; }
+    .uptime { font-size: 11px; }
+    #scene { width: 720px; }
+    .hint { font-size: 11px; margin: 6px 0 8px; }
+    .panel.info { padding: 10px 12px; margin-top: 8px; }
+    .info h2 { font-size: 14px; }
+    .info p { font-size: 13px; margin-bottom: 8px; }
+    .info h3 { font-size: 13px; }
+    .info dl { font-size: 13px; }
+    .info dl div { grid-template-columns: 84px 1fr; gap: 6px; }
+}

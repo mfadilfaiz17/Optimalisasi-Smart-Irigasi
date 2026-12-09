@@ -131,6 +131,7 @@
     .mode-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 100%; }
     .uptime { display: block; margin-top: 6px; text-align: right; }
     .mode-btn { font-size: 11px; padding: 0 4px; gap: 3px; min-height: 40px; justify-content: center; white-space: nowrap; }
+    .mode-btn:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
     .icon { width: 16px; height: 16px; }
     .uptime { font-size: 11px; }
     #scene { width: 720px; }

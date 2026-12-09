@@ -3,7 +3,8 @@ const SKENARIO = {
     NORMAL:      { tanah: 32, air: 'Tersedia', pompa: 'AKTIF', arus: 0.280, diagnosis: 'IRIGASI NORMAL', uptime_ms: 24750 },
     DRY_RUN_AIR: { tanah: 28, air: 'Kosong',   pompa: 'MATI',  arus: 0.000, diagnosis: 'RISIKO DRY-RUN', uptime_ms: 31000 },
     OVERCURRENT: { tanah: 30, air: 'Tersedia', pompa: 'MATI',  arus: 0.520, diagnosis: 'OVERCURRENT',    uptime_ms: 42250 },
-    DRY_RUN:     { tanah: 29, air: 'Tersedia', pompa: 'MATI',  arus: 0.040, diagnosis: 'NO-LOAD/DRY',    uptime_ms: 53500 }
+    DRY_RUN:     { tanah: 29, air: 'Tersedia', pompa: 'MATI',  arus: 0.040, diagnosis: 'NO-LOAD/DRY',    uptime_ms: 53500 },
+    JEDA_MANUAL: { tanah: 33, air: 'Tersedia', pompa: 'MATI',  arus: 0.000, diagnosis: 'JEDA MANUAL',    uptime_ms: 64000 }
 };
 
 // Rincian per kondisi: [penyebab, tindakan sistem, lanjutannya]
@@ -13,6 +14,7 @@ const KONDISI = {
     'IRIGASI AKTIF': ['Tanah kering dan air sungai tersedia.', 'Pompa baru dinyalakan.', 'Arus diperiksa setelah 2 detik.'],
     'IRIGASI NORMAL': ['Arus pompa dalam batas aman (0.145 - 0.45 A).', 'Air sungai dipompa ke sawah.', 'Pompa mati jika tanah di atas 60%.'],
     'TANAH CUKUP': ['Tanah sudah di atas 60%.', 'Pompa dimatikan.', 'Sistem kembali memantau.'],
+    'JEDA MANUAL': ['Jeda otomatis diaktifkan dari Dashboard.', 'Pompa ditahan mati walau tanah kering.', 'Otomatis kembali setelah waktu jeda habis atau dibatalkan.'],
     'TANAH BASAH': ['Tanah di atas 60%.', 'Pompa tidak dijalankan.', 'Sistem terus memantau.'],
     'RISIKO DRY-RUN': ['Air sungai tidak terdeteksi pelampung.', 'Pompa ditahan mati.', 'Normal kembali sekitar 5 detik setelah air tersedia.'],
     'OVERCURRENT': ['Arus pompa di atas 0.45 A.', 'Pompa diputus dan dikunci.', 'Periksa pompa. Kunci lepas lewat reset serial r, tanah di atas 60%, atau air sempat kosong lalu terisi.'],
@@ -82,7 +84,7 @@ function renderLCD() {
     if (!terakhir) return;
     const d = terakhir;
     const singkat = { 'TANAH BASAH': 'BASAH', 'TANAH CUKUP': 'CUKUP', 'IRIGASI AKTIF': 'AKTIF', 'IRIGASI NORMAL': 'NORMAL',
-        'RISIKO DRY-RUN': 'AIR HABIS', 'OVERCURRENT': 'OVERCURR', 'NO-LOAD/DRY': 'DRY-RUN' };
+        'RISIKO DRY-RUN': 'AIR HABIS', 'OVERCURRENT': 'OVERCURR', 'NO-LOAD/DRY': 'DRY-RUN', 'JEDA MANUAL': 'JEDA' };
     const hal1 = halamanLCD < 2;
     $('lcd1').textContent = hal1 ? 'Tanah : ' + d.tanah + '%' : 'Pompa : ' + d.pompa;
     $('lcd2').textContent = hal1 ? 'Air   : ' + d.air.toUpperCase() : d.arus.toFixed(2) + 'A ' + (singkat[d.diagnosis] || d.diagnosis);

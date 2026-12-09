@@ -61,6 +61,13 @@ DataSistem dataTerkini = {0, false, 0.0f, false, "INIT", 0};
 volatile bool resetErrorManual = false;
 volatile bool g_pompaSedangAktif = false;
 
+// TAMBAHAN: kontrol manual dari dashboard (0 = tidak aktif)
+const char* KONTROL_PIN = "4444";
+volatile uint32_t g_siramSampai = 0;
+volatile uint32_t g_jedaSampai = 0;
+uint8_t g_pinGagal = 0;          // percobaan PIN salah berturut-turut
+uint32_t g_blokirSampai = 0;     // 0 = tidak diblokir
+
 char prevBaris0[17] = "";
 char prevBaris1[17] = "";
 
@@ -203,6 +210,70 @@ void handleDataSensor() {
   server.send(200, "application/json", json);
 }
 
+// TAMBAHAN: aksi kontrol manual (reset | siram | jeda | batal), wajib PIN
+void handleKontrol() {
+  server.sendHeader("Cache-Control", "no-store");
+  uint32_t kini = millis();
+  if (g_blokirSampai != 0 && (int32_t)(g_blokirSampai - kini) > 0) {
+    uint32_t sisa = (g_blokirSampai - kini) / 1000 + 1;
+    server.send(429, "application/json",
+                "{\"ok\":false,\"pesan\":\"Terlalu banyak percobaan. Coba lagi dalam " + String(sisa) + " detik\"}");
+    return;
+  }
+  if (g_blokirSampai != 0) g_blokirSampai = 0;
+
+  if (server.arg("pin") != KONTROL_PIN) {
+    g_pinGagal++;
+    if (g_pinGagal >= 5) {
+      g_pinGagal = 0;
+      g_blokirSampai = kini + 60000UL;
+      if (g_blokirSampai == 0) g_blokirSampai = 1;
+      server.send(429, "application/json", "{\"ok\":false,\"pesan\":\"PIN salah 5 kali. Diblokir 60 detik\"}");
+      return;
+    }
+    server.send(403, "application/json",
+                "{\"ok\":false,\"pesan\":\"PIN salah (sisa " + String(5 - g_pinGagal) + " percobaan)\"}");
+    return;
+  }
+  g_pinGagal = 0;
+
+  String aksi = server.arg("aksi");
+  int menit = server.arg("menit").toInt();
+  uint32_t selesai = millis() + (uint32_t)menit * 60000UL;
+  if (selesai == 0) selesai = 1;
+
+  if (aksi == "reset") {
+    resetErrorManual = true;
+  } else if (aksi == "siram" && menit >= 1 && menit <= 5) {
+    g_jedaSampai = 0;
+    g_siramSampai = selesai;
+  } else if (aksi == "jeda" && (menit == 30 || menit == 60)) {
+    g_siramSampai = 0;
+    g_jedaSampai = selesai;
+  } else if (aksi == "batal") {
+    g_siramSampai = 0;
+    g_jedaSampai = 0;
+  } else {
+    server.send(400, "application/json", "{\"ok\":false,\"pesan\":\"Aksi tidak valid\"}");
+    return;
+  }
+  server.send(200, "application/json", "{\"ok\":true}");
+}
+
+// TAMBAHAN: sisa waktu siram dan jeda (detik) untuk dashboard
+void handleStatusKontrol() {
+  uint32_t sekarang = millis();
+  int32_t sisaSiram = (g_siramSampai != 0) ? (int32_t)(g_siramSampai - sekarang) : 0;
+  int32_t sisaJeda = (g_jedaSampai != 0) ? (int32_t)(g_jedaSampai - sekarang) : 0;
+  if (sisaSiram < 0) sisaSiram = 0;
+  if (sisaJeda < 0) sisaJeda = 0;
+
+  String json = "{\"siram_detik\": " + String(sisaSiram / 1000) +
+                ", \"jeda_detik\": " + String(sisaJeda / 1000) + "}";
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", json);
+}
+
 // CORE 1 - TASK SENSOR (Sorted Upper-Quartile + EMA Asimetris + Anti-Backflow Float 5 Detik)
 void taskSensor(void* pvParameters) {
   TickType_t xLastWakeTime = xTaskGetTickCount();
@@ -256,7 +327,6 @@ void taskProteksiDanKontrol(void* pvParameters) {
   DataSensorMentah sensor = {0, false, false, 0};
   bool pompaMenyala = false;
   bool lockError = false;
-  bool sempatAirKosongSaatLock = false;
   char labelDiagnosis[20] = "STANDBY";
   char diagnosisTerkirimWA[20] = "";
 
@@ -267,6 +337,7 @@ void taskProteksiDanKontrol(void* pvParameters) {
   int hitunganOvercurrent = 0;
   int hitunganDryRun = 0;
   int gagalI2C = 0;
+  bool siramSebelumnya = false; // TAMBAHAN: kontrol manual
 
   for (;;) {
     unsigned long sekarang = millis();
@@ -275,7 +346,6 @@ void taskProteksiDanKontrol(void* pvParameters) {
     if (resetErrorManual) {
       resetErrorManual = false;
       lockError = false;
-      sempatAirKosongSaatLock = false;
       hitunganOvercurrent = 0;
       hitunganDryRun = 0;
       strncpy(labelDiagnosis, "STANDBY", sizeof(labelDiagnosis));
@@ -285,19 +355,6 @@ void taskProteksiDanKontrol(void* pvParameters) {
     if (lockError) {
       pompaMenyala = false;
       digitalWrite(PIN_RELAY, HIGH);
-
-      if (!sensor.airTersedia) {
-        sempatAirKosongSaatLock = true;
-      }
-
-      if (sensor.persenTanah > 60 || (sempatAirKosongSaatLock && sensor.airTersedia)) {
-        lockError = false;
-        sempatAirKosongSaatLock = false;
-        hitunganOvercurrent = 0;
-        hitunganDryRun = 0;
-        strncpy(labelDiagnosis, "STANDBY", sizeof(labelDiagnosis));
-        Serial.println("[PROTEKSI] Kunci error dilepas otomatis.");
-      }
     } else if (sensor.statusAirValid && !sensor.airTersedia) {
       pompaMenyala = false;
       digitalWrite(PIN_RELAY, HIGH);
@@ -322,6 +379,50 @@ void taskProteksiDanKontrol(void* pvParameters) {
       } else if (!pompaMenyala) {
         strncpy(labelDiagnosis, (sensor.persenTanah > 60) ? "TANAH BASAH" : "STANDBY", sizeof(labelDiagnosis));
       }
+    }
+
+    // TAMBAHAN: kontrol manual (Jeda dan Siram). Proteksi arus di bawah tetap berjalan.
+    {
+      uint32_t nowMs = millis();
+      bool jedaAktif = (g_jedaSampai != 0) && ((int32_t)(g_jedaSampai - nowMs) > 0);
+      bool siramAktif = (g_siramSampai != 0) && ((int32_t)(g_siramSampai - nowMs) > 0);
+      if (g_jedaSampai != 0 && !jedaAktif) g_jedaSampai = 0;
+      if (g_siramSampai != 0 && !siramAktif) g_siramSampai = 0;
+
+      // Siram dibatalkan otomatis jika terkunci, air habis, atau tanah > 60%
+      if (siramAktif && (lockError || !sensor.statusAirValid || !sensor.airTersedia || sensor.persenTanah > 60)) {
+        Serial.printf("[SIRAM] Dibatalkan: kunci=%d air=%d tanah=%d\n", (int)lockError, (int)sensor.airTersedia, (int)sensor.persenTanah);
+        g_siramSampai = 0;
+        siramAktif = false;
+      }
+
+      if (jedaAktif) {
+        if (pompaMenyala) {
+          pompaMenyala = false;
+          digitalWrite(PIN_RELAY, HIGH);
+          hitunganOvercurrent = 0;
+          hitunganDryRun = 0;
+        }
+        if (!lockError && sensor.airTersedia) {
+          strncpy(labelDiagnosis, "JEDA MANUAL", sizeof(labelDiagnosis));
+        }
+      } else if (siramAktif && !pompaMenyala) {
+        pompaMenyala = true;
+        digitalWrite(PIN_RELAY, LOW);
+        waktuStartPompa = sekarang;
+        arusTerakhirValid = 0.0f;
+        hitunganOvercurrent = 0;
+        hitunganDryRun = 0;
+        strncpy(labelDiagnosis, "IRIGASI AKTIF", sizeof(labelDiagnosis));
+      } else if (siramSebelumnya && !siramAktif && pompaMenyala && !lockError && sensor.persenTanah >= 40) {
+        // Waktu siram habis: kembali ke aturan otomatis (histeresis 40%)
+        pompaMenyala = false;
+        digitalWrite(PIN_RELAY, HIGH);
+        hitunganOvercurrent = 0;
+        hitunganDryRun = 0;
+        strncpy(labelDiagnosis, "STANDBY", sizeof(labelDiagnosis));
+      }
+      siramSebelumnya = siramAktif;
     }
 
     g_pompaSedangAktif = pompaMenyala;
@@ -363,7 +464,6 @@ void taskProteksiDanKontrol(void* pvParameters) {
           pompaMenyala = false;
           g_pompaSedangAktif = false;
           lockError = true;
-          sempatAirKosongSaatLock = false;
           digitalWrite(PIN_RELAY, HIGH);
           strncpy(labelDiagnosis, "OVERCURRENT", sizeof(labelDiagnosis));
           Serial.printf("[PROTEKSI] OVERCURRENT %.3f A!\n", arus_A);
@@ -375,7 +475,6 @@ void taskProteksiDanKontrol(void* pvParameters) {
           pompaMenyala = false;
           g_pompaSedangAktif = false;
           lockError = true;
-          sempatAirKosongSaatLock = false;
           digitalWrite(PIN_RELAY, HIGH);
           strncpy(labelDiagnosis, "NO-LOAD/DRY", sizeof(labelDiagnosis));
           Serial.printf("[PROTEKSI] DRY-RUN / TARIK ANGIN %.3f A! Pompa dikunci mati.\n", arus_A);
@@ -661,6 +760,8 @@ void setup() {
   server.serveStatic("/alur.css", SPIFFS, "/alur.css");
   server.serveStatic("/alur.js", SPIFFS, "/alur.js");
   server.on("/data_sensor", HTTP_GET, handleDataSensor);
+  server.on("/kontrol", HTTP_POST, handleKontrol);
+  server.on("/status_kontrol", HTTP_GET, handleStatusKontrol);
   server.begin();
 
   mutexData   = xSemaphoreCreateMutex();

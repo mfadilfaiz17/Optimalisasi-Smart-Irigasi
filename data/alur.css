@@ -143,3 +143,9 @@
     .info dl { font-size: 13px; }
     .info dl div { grid-template-columns: 84px 1fr; gap: 6px; }
 }
+
+@media (max-width: 360px) {
+    .mode-group { gap: 3px; }
+    .mode-btn { font-size: 10px; min-height: 36px; padding: 0 2px; gap: 2px; }
+    .icon { width: 14px; height: 14px; }
+}

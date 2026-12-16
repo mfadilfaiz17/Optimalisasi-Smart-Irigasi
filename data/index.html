@@ -45,43 +45,29 @@
 
         <section class="panel kontrol" aria-labelledby="kontrolJudul">
             <div class="kontrol-head">
-                <h3 id="kontrolJudul">Kontrol Manual</h3>
+                <h3 id="kontrolJudul">Kontrol Sistem</h3>
                 <span id="kontrolStatus">Otomatis</span>
             </div>
-            <div class="kontrol-grid">
-                <div class="kontrol-item">
-                    <button type="button" class="btn-aksi" id="btnReset" data-aksi="reset" disabled>
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"></path><polyline points="3 4 3 9 8 9"></polyline></svg>Reset Kunci
-                    </button>
-                    <small id="infoReset">Aktif saat pompa terkunci</small>
-                </div>
-                <div class="kontrol-item">
-                    <div class="aksi-baris">
-                        <button type="button" class="btn-aksi" id="btnSiram" data-aksi="siram">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>Siram Sekarang
-                        </button>
-                        <select id="menitSiram" aria-label="Durasi siram">
-                            <option value="1">1 mnt</option>
-                            <option value="3" selected>3 mnt</option>
-                            <option value="5">5 mnt</option>
-                        </select>
-                    </div>
-                    <small>Berhenti otomatis jika tanah di atas 60%</small>
-                </div>
-                <div class="kontrol-item">
-                    <div class="aksi-baris">
-                        <button type="button" class="btn-aksi" id="btnJeda" data-aksi="jeda">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>Jeda Otomatis
-                        </button>
-                        <select id="menitJeda" aria-label="Durasi jeda">
-                            <option value="30" selected>30 mnt</option>
-                            <option value="60">60 mnt</option>
-                        </select>
-                    </div>
-                    <small>Pompa ditahan mati selama jeda</small>
-                </div>
+
+            <div class="aksi-baris mode-pilih" role="group" aria-label="Pilih mode">
+                <button type="button" class="btn-aksi btn-mode aktif" id="btnModeOtomatis" data-aksi="mode" data-nilai="otomatis">Otomatis</button>
+                <button type="button" class="btn-aksi btn-mode" id="btnModeManual" data-aksi="mode" data-nilai="manual">Manual</button>
             </div>
-            <button type="button" class="btn-batal" id="btnBatal" data-aksi="batal" hidden>Batalkan siram / jeda</button>
+
+            <div class="kontrol-grup" id="grupSiram" hidden>
+                <div class="aksi-baris" role="group" aria-label="Siram manual">
+                    <button type="button" class="btn-aksi" id="btnSiram1" data-aksi="siram" data-menit="1">Siram 1 mnt</button>
+                    <button type="button" class="btn-aksi" id="btnSiram3" data-aksi="siram" data-menit="3">Siram 3 mnt</button>
+                    <button type="button" class="btn-aksi" id="btnSiram5" data-aksi="siram" data-menit="5">Siram 5 mnt</button>
+                    <button type="button" class="btn-aksi btn-stop" id="btnStop" data-aksi="stop" hidden>Stop</button>
+                </div>
+                <small id="infoSiram"></small>
+            </div>
+
+            <div class="kontrol-grup" id="grupReset" hidden>
+                <button type="button" class="btn-aksi menonjol" id="btnReset" data-aksi="reset">Reset Kunci</button>
+                <small id="infoReset"></small>
+            </div>
         </section>
 
         <dialog id="dlgKontrol" class="dlg">

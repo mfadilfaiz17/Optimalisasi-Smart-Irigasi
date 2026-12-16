@@ -66,20 +66,12 @@ async function ambilDataSensor() {
 
 document.addEventListener("DOMContentLoaded", ambilDataSensor);
 
-// ===== Kontrol manual =====
+// ===== Kontrol sistem =====
 let aksiTertunda = null;
 let sedangKirim = false;
 let timerStatus = null;
-
-function perbaruiKontrol(data) {
-    const diag = String(data.diagnosis || '').toUpperCase();
-    const terkunci = diag === 'OVERCURRENT' || diag === 'NO-LOAD/DRY';
-    const btn = document.getElementById('btnReset');
-    if (!btn) return;
-    btn.disabled = !terkunci;
-    btn.classList.toggle('menonjol', terkunci);
-    document.getElementById('infoReset').textContent = terkunci ? 'Pompa terkunci: ' + diag : 'Aktif saat pompa terkunci';
-}
+let statusKontrol = { mode: 'OTOMATIS', siram_detik: 0, terkunci: false, kunci_manual: false, percobaan_dry: 0, tunggu_detik: 0 };
+let dataTerakhir = { diagnosis: 'STANDBY', tanah: 0, airAda: true };
 
 function formatSisa(detik) {
     const m = Math.floor(detik / 60);
@@ -87,46 +79,131 @@ function formatSisa(detik) {
     return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
 }
 
+function setText(id, teks) {
+    const el = document.getElementById(id);
+    if (el && el.textContent !== teks) el.textContent = teks;
+}
+
+function segarkanTampilanKontrol() {
+    const d = statusKontrol;
+    const diag = dataTerakhir.diagnosis;
+    const isManual = d.mode === 'MANUAL';
+    const terkunci = Boolean(d.terkunci) || diag === 'OVERCURRENT' || diag === 'DRY RUN';
+    const siramJalan = d.siram_detik > 0;
+
+    // Judul status: satu informasi saja
+    const label = document.getElementById('kontrolStatus');
+    let status = isManual ? 'Manual' : 'Otomatis';
+    let kelas = '';
+    if (terkunci) {
+        status = 'Terkunci: ' + diag;
+        kelas = 'danger';
+    } else if (d.tunggu_detik > 0) {
+        status = 'Dry run, coba lagi ' + formatSisa(d.tunggu_detik);
+        kelas = 'warn';
+    } else if (siramJalan) {
+        status = 'Siram ' + formatSisa(d.siram_detik);
+    }
+    label.textContent = status;
+    label.className = kelas;
+
+    // Mode
+    const btnAuto = document.getElementById('btnModeOtomatis');
+    const btnManual = document.getElementById('btnModeManual');
+    btnAuto.classList.toggle('aktif', !isManual);
+    btnManual.classList.toggle('aktif', isManual);
+    btnAuto.setAttribute('aria-pressed', String(!isManual));
+    btnManual.setAttribute('aria-pressed', String(isManual));
+    btnAuto.disabled = isManual && (siramJalan || (terkunci && d.kunci_manual));
+
+    // Siram: hanya tampil di mode Manual, alasan nonaktif cukup satu baris
+    const grupSiram = document.getElementById('grupSiram');
+    grupSiram.hidden = !isManual;
+    let alasan = '';
+    if (terkunci) alasan = 'Pompa terkunci, gunakan Reset';
+    else if (!dataTerakhir.airAda) alasan = 'Air kosong';
+    else if (dataTerakhir.tanah > 60) alasan = 'Tanah sudah di atas 60%';
+    else if (d.tunggu_detik > 0) alasan = 'Menunggu dry run selesai';
+    const bisaSiram = alasan === '' && !siramJalan;
+    ['btnSiram1', 'btnSiram3', 'btnSiram5'].forEach(id => {
+        const b = document.getElementById(id);
+        b.disabled = !bisaSiram;
+        b.hidden = siramJalan;
+    });
+    document.getElementById('btnStop').hidden = !siramJalan;
+    setText('infoSiram', siramJalan ? 'Berhenti otomatis saat timer habis atau tanah di atas 60%' : alasan);
+
+    // Reset: hanya tampil saat terkunci
+    const grupReset = document.getElementById('grupReset');
+    grupReset.hidden = !terkunci;
+    const btnReset = document.getElementById('btnReset');
+    btnReset.disabled = !dataTerakhir.airAda;
+    const coba = d.percobaan_dry > 0 ? ' (percobaan ' + d.percobaan_dry + 'x)' : '';
+    setText('infoReset', dataTerakhir.airAda ? 'Setelah Reset kembali ke Otomatis' + coba : 'Isi air dulu, baru Reset');
+}
+
+function perbaruiKontrol(data) {
+    dataTerakhir = {
+        diagnosis: String(data.diagnosis || '').toUpperCase(),
+        tanah: Number(data.tanah) || 0,
+        airAda: data.air === 'Tersedia'
+    };
+    segarkanTampilanKontrol();
+}
+
 async function ambilStatusKontrol() {
     clearTimeout(timerStatus);
-    const label = document.getElementById('kontrolStatus');
-    const batal = document.getElementById('btnBatal');
     try {
         const res = await fetch('/status_kontrol?t=' + Date.now(), { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const d = await res.json();
-        label.className = '';
-        if (d.jeda_detik > 0) {
-            label.textContent = 'Jeda ' + formatSisa(d.jeda_detik);
-            label.className = 'warn';
-        } else if (d.siram_detik > 0) {
-            label.textContent = 'Siram ' + formatSisa(d.siram_detik);
-        } else {
-            label.textContent = 'Otomatis';
-        }
-        batal.hidden = !(d.jeda_detik > 0 || d.siram_detik > 0);
+        statusKontrol = {
+            mode: String(d.mode || 'OTOMATIS').toUpperCase(),
+            siram_detik: Number(d.siram_detik) || 0,
+            terkunci: Boolean(d.terkunci),
+            kunci_manual: Boolean(d.kunci_manual),
+            percobaan_dry: Number(d.percobaan_dry) || 0,
+            tunggu_detik: Number(d.tunggu_detik) || 0
+        };
+        segarkanTampilanKontrol();
     } catch (e) {
+        const label = document.getElementById('kontrolStatus');
         label.textContent = 'Offline';
         label.className = 'danger';
     } finally {
-        timerStatus = setTimeout(ambilStatusKontrol, 2000);
+        timerStatus = setTimeout(ambilStatusKontrol, 1000);
     }
 }
 
-function bukaDialog(aksi, menit) {
-    const teks = {
-        reset: ['Reset Kunci', 'Melepas kunci proteksi. Jika penyebabnya belum diperbaiki, pompa bisa terkunci lagi.'],
-        siram: ['Siram Sekarang', 'Pompa menyala ' + menit + ' menit. Berhenti otomatis jika tanah di atas 60%, air habis, atau proteksi aktif.'],
-        jeda: ['Jeda Otomatis', 'Pompa ditahan mati ' + menit + ' menit, tidak menyala walau tanah kering.'],
-        batal: ['Batalkan', 'Membatalkan siram atau jeda dan kembali ke mode otomatis.']
-    }[aksi];
-    aksiTertunda = { aksi: aksi, menit: menit };
+function bukaDialog(aksi, param) {
+    let teks;
+    if (aksi === 'reset') {
+        teks = ['Reset Kunci', 'Melepas kunci dan kembali ke Otomatis. Pastikan masalah pompa sudah diperbaiki.'];
+    } else if (aksi === 'mode' && param === 'manual') {
+        teks = ['Mode Manual', 'Pompa hanya menyala lewat tombol Siram.'];
+    } else if (aksi === 'mode' && param === 'otomatis') {
+        teks = ['Mode Otomatis', 'Pompa menyala saat tanah di bawah 40% dan berhenti di atas 60%.'];
+    } else if (aksi === 'siram') {
+        teks = ['Siram ' + param + ' menit', 'Berhenti lebih awal jika tanah di atas 60%, air habis, atau proteksi aktif.'];
+    } else {
+        return;
+    }
+    aksiTertunda = { aksi: aksi, param: param };
     document.getElementById('dlgJudul').textContent = teks[0];
     document.getElementById('dlgIsi').textContent = teks[1];
     document.getElementById('dlgPesan').textContent = '';
     document.getElementById('pinKontrol').value = '';
     document.getElementById('dlgKontrol').showModal();
     document.getElementById('pinKontrol').focus();
+}
+
+async function kirimStop() {
+    try {
+        await fetch('/kontrol?aksi=stop', { method: 'POST', cache: 'no-store' });
+    } catch (err) {
+        console.warn('Stop gagal:', err.message);
+    }
+    ambilStatusKontrol();
 }
 
 async function kirimAksi(e) {
@@ -137,7 +214,14 @@ async function kirimAksi(e) {
     if (!pin) { pesan.textContent = 'Isi PIN dulu.'; return; }
     sedangKirim = true;
     try {
-        const q = 'aksi=' + aksiTertunda.aksi + '&menit=' + aksiTertunda.menit + '&pin=' + encodeURIComponent(pin);
+        let q = 'aksi=' + encodeURIComponent(aksiTertunda.aksi);
+        if (aksiTertunda.aksi === 'siram') {
+            q += '&menit=' + encodeURIComponent(aksiTertunda.param);
+        } else if (aksiTertunda.aksi === 'mode') {
+            q += '&nilai=' + encodeURIComponent(aksiTertunda.param);
+        }
+        q += '&pin=' + encodeURIComponent(pin);
+
         const res = await fetch('/kontrol?' + q, { method: 'POST', cache: 'no-store' });
         const d = await res.json().catch(() => ({}));
         if (!res.ok || !d.ok) {
@@ -155,14 +239,18 @@ async function kirimAksi(e) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    if (!document.getElementById('dlgKontrol')) return;
-    document.querySelectorAll('.btn-aksi, .btn-batal').forEach(b => {
+    document.querySelectorAll('.btn-aksi').forEach(b => {
         b.addEventListener('click', () => {
             const aksi = b.dataset.aksi;
-            let menit = 0;
-            if (aksi === 'siram') menit = Number(document.getElementById('menitSiram').value);
-            if (aksi === 'jeda') menit = Number(document.getElementById('menitJeda').value);
-            bukaDialog(aksi, menit);
+            if (aksi === 'stop') { kirimStop(); return; }
+            if (aksi === 'mode') {
+                const nilai = b.dataset.nilai;
+                if (nilai === statusKontrol.mode.toLowerCase()) return;
+                bukaDialog('mode', nilai);
+                return;
+            }
+            if (aksi === 'siram') { bukaDialog('siram', Number(b.dataset.menit)); return; }
+            bukaDialog(aksi, 0);
         });
     });
     document.getElementById('formKontrol').addEventListener('submit', kirimAksi);

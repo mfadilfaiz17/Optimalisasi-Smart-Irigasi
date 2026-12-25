@@ -75,9 +75,9 @@ th { background: #f8f9fa; color: #111827; }
 /* Mobile (< 640 px): padding 16, satu kolom, teks 12-18 px */
 @media (max-width: 640px) {
     body { padding: 12px 0 32px; }
-    .topbar, .wrap { margin-left: 16px; margin-right: 16px; }
-    .topbar { padding: 8px 10px; gap: 6px; }
-    .nav-links { gap: 4px; }
+    .topbar, .wrap { margin-left: 16px; margin-right: 16px; width: auto; }
+    .topbar { padding: 8px 10px; gap: 6px; flex-wrap: wrap; }
+    .nav-links { gap: 4px; flex-wrap: wrap; }
     .nav-btn, .btn-csv { font-size: 12px; padding: 0 10px; }
     .btn-csv .txt { display: none; }
     .btn-csv { padding: 0 12px; }
@@ -104,7 +104,7 @@ th { background: #f8f9fa; color: #111827; }
     .btn-aksi { min-height: 40px; font-size: 11px; padding: 0 8px; gap: 4px; }
     .btn-aksi svg { width: 16px; height: 16px; }
     .kontrol select { min-height: 40px; font-size: 11px; }
-    .dlg { padding: 12px; }
+    .dlg { padding: 12px; width: min(92vw, 340px); }
     .dlg h3 { font-size: 14px; }
     .dlg p { font-size: 13px; }
 }

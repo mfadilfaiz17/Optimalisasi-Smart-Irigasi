@@ -25,7 +25,7 @@
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
-        state.config.host = parsed.host || state.config.host;
+        state.config.host = parsed.host || '';
         state.config.user = parsed.user || '';
         state.config.pass = parsed.pass || '';
       }

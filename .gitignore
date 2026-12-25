@@ -1,5 +1,17 @@
-# Hanya data/ dan src/ yang di-push
-/*
+# Aman untuk repo & deploy Netlify (web_remote)
+*
 !/.gitignore
-!/data/
-!/src/1
+!/web_remote/
+!/web_remote/**
+!/.github/
+!/.github/workflows/
+!/.github/workflows/**
+!netlify.toml
+!README.md
+
+# Pastikan kredensial/rahasia tidak pernah ikut ter-track
+include/secrets.h
+*.pem
+*.key
+.env
+.env.*

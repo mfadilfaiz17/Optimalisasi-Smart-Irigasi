@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Remote Dashboard - Irigasi Cerdas (MQTT)</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .mqtt-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 16px;
+            padding: 12px 14px;
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        }
+        .mqtt-bar input {
+            padding: 7px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            min-width: 140px;
+            flex: 1 1 150px;
+        }
+        .mqtt-bar .btn-mqtt {
+            padding: 8px 14px;
+            border: none;
+            border-radius: 6px;
+            background: #0ea5e9;
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .mqtt-bar .btn-mqtt.putus {
+            background: #64748b;
+        }
+        .badge-mqtt {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            background: #e2e8f0;
+            color: #334155;
+        }
+        .badge-mqtt.ok { background: #dcfce7; color: #166534; }
+        .badge-mqtt.warn { background: #fef9c3; color: #854d0e; }
+        .badge-mqtt.err { background: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body class="page-dash">
+    <div class="topbar">
+        <nav class="nav-links">
+            <a href="index.html" class="nav-btn active" aria-current="page">Dashboard Remote</a>
+            <span id="badgeBroker" class="badge-mqtt">Broker: Terputus</span>
+            <span id="badgeAlat" class="badge-mqtt">Alat: -</span>
+        </nav>
+        <button type="button" class="btn-csv" onclick="downloadCSV()" aria-label="Unduh laporan CSV" title="Unduh laporan CSV">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg><span class="txt">CSV</span>
+        </button>
+    </div>
+
+    <main class="wrap">
+        <h1>Monitoring Irigasi Sawah IoT (MQTT Remote)</h1>
+
+        <form id="formMqtt" class="mqtt-bar" autocomplete="off">
+            <input type="text" id="mqttHost" value="j28dfe0c.aka.ap-southeast-1.emqxsl.com" placeholder="Host EMQX" required>
+            <input type="text" id="mqttUser" placeholder="Username Browser EMQX" required>
+            <input type="password" id="mqttPass" placeholder="Password" required>
+            <button type="submit" id="btnConnect" class="btn-mqtt">Hubungkan</button>
+            <button type="button" id="btnDisconnect" class="btn-mqtt putus" hidden>Putus</button>
+        </form>
+
+        <div class="container">
+            <div class="card">
+                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path></svg>Tanah</h2>
+                <div class="nilai"><span id="val_tanah">0</span> %</div>
+            </div>
+            <div class="card">
+                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#17a2b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66a8 8 0 1 1-11.31 0z"></path></svg>Air Sungai</h2>
+                <div class="nilai" id="val_air">Memuat...</div>
+            </div>
+            <div class="card">
+                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffc107" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>Arus Pompa</h2>
+                <div class="nilai"><span id="val_arus">0.000</span> A</div>
+            </div>
+            <div class="card">
+                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc3545" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>Status Pompa</h2>
+                <div class="nilai" id="val_pompa">MATI</div>
+            </div>
+            <div class="card">
+                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6f42c1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Diagnosis Sistem</h2>
+                <div class="nilai" id="val_diagnosis">STANDBY</div>
+            </div>
+        </div>
+
+        <section class="panel kontrol" aria-labelledby="kontrolJudul">
+            <div class="kontrol-head">
+                <h3 id="kontrolJudul">Kontrol Sistem</h3>
+                <span id="kontrolStatus">Offline</span>
+            </div>
+
+            <div class="aksi-baris mode-pilih" role="group" aria-label="Pilih mode">
+                <button type="button" class="btn-aksi btn-mode aktif" id="btnModeOtomatis" data-aksi="mode" data-nilai="otomatis">Otomatis</button>
+                <button type="button" class="btn-aksi btn-mode" id="btnModeManual" data-aksi="mode" data-nilai="manual">Manual</button>
+            </div>
+
+            <div class="kontrol-grup" id="grupSiram" hidden>
+                <div class="aksi-baris" role="group" aria-label="Siram manual">
+                    <button type="button" class="btn-aksi" id="btnSiram1" data-aksi="siram" data-menit="1">Siram 1 mnt</button>
+                    <button type="button" class="btn-aksi" id="btnSiram3" data-aksi="siram" data-menit="3">Siram 3 mnt</button>
+                    <button type="button" class="btn-aksi" id="btnSiram5" data-aksi="siram" data-menit="5">Siram 5 mnt</button>
+                    <button type="button" class="btn-aksi btn-stop" id="btnStop" data-aksi="stop" hidden>Stop</button>
+                </div>
+                <small id="infoSiram"></small>
+            </div>
+
+            <div class="kontrol-grup" id="grupReset" hidden>
+                <button type="button" class="btn-aksi menonjol" id="btnReset" data-aksi="reset">Reset Kunci</button>
+                <small id="infoReset"></small>
+            </div>
+        </section>
+
+        <dialog id="dlgKontrol" class="dlg">
+            <form method="dialog" id="formKontrol">
+                <h3 id="dlgJudul">Konfirmasi</h3>
+                <p id="dlgIsi"></p>
+                <label for="pinKontrol">PIN</label>
+                <input type="password" id="pinKontrol" inputmode="numeric" maxlength="8" autocomplete="off">
+                <p id="dlgPesan" class="dlg-pesan" role="alert"></p>
+                <div class="dlg-aksi">
+                    <button type="button" id="dlgBatal">Batal</button>
+                    <button type="submit" id="dlgOk" class="ok">Lanjut</button>
+                </div>
+            </form>
+        </dialog>
+
+        <div class="panel table-container">
+            <div class="table-head">
+                <h3>Riwayat Pemantauan Terbaru</h3>
+                <span id="logCount">0 data terekam</span>
+            </div>
+            <table id="logTable">
+                <thead>
+                    <tr><th>Waktu</th><th>Uptime (ms)</th><th>Kelembapan</th><th>Air Sungai</th><th>Arus</th><th>Pompa</th><th>Diagnosis</th></tr>
+                </thead>
+                <tbody id="logBody"></tbody>
+            </table>
+        </div>
+    </main>
+
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

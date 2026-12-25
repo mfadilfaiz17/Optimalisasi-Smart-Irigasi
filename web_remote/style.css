@@ -1,0 +1,110 @@
+/* Gaya bersama Dashboard dan Alur Sistem. Ukuran mobile mengikuti docs/DESIGN.md */
+* { box-sizing: border-box; }
+html { overflow-y: scroll; }
+body { font-family: Arial, sans-serif; background: #f4f7f6; color: #111827; margin: 0; padding: 16px 10px 40px; }
+
+.topbar, .wrap { max-width: 1000px; margin: 0 auto; }
+.topbar, .panel { background: #fff; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,.08); padding: 12px 16px; }
+.topbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.nav-links { display: flex; gap: 6px; }
+.nav-btn { text-decoration: none; border: 1px solid #dee2e6; background: #f1f3f5; color: #222; border-radius: 6px; font-size: 13px; font-weight: 600; padding: 0 14px; min-height: 44px; display: inline-flex; align-items: center; white-space: nowrap; }
+.nav-btn.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+.btn-csv { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; background: #16a34a; color: #fff; border: 0; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.btn-csv:hover { background: #15803d; }
+.btn-csv svg { flex: none; }
+h1 { text-align: center; font-size: 1.4rem; margin: 16px 0 12px; }
+
+/* Dashboard */
+.page-dash .wrap { text-align: center; }
+.container { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.card { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,.08); flex: 1 1 260px; max-width: 100%; }
+.card h2 { margin: 0 0 10px; font-size: 16px; }
+.card svg { vertical-align: -5px; margin-right: 5px; }
+.nilai { font-size: 24px; font-weight: bold; color: #2563eb; }
+#val_diagnosis { font-size: 18px; }
+.table-container { margin-top: 16px; overflow-x: auto; }
+.table-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+.table-head h3 { margin: 0; font-size: 16px; }
+.table-head span { font-size: 13px; color: #666; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+th, td { padding: 10px; border-bottom: 1px solid #eee; text-align: center; color: #555; }
+th { background: #f8f9fa; color: #111827; }
+
+/* Kontrol manual */
+.kontrol { margin-top: 16px; text-align: left; }
+.kontrol-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.kontrol-head h3 { margin: 0; font-size: 16px; }
+.kontrol-head span { font-size: 13px; font-weight: 600; color: #2563eb; }
+.kontrol-head span.warn { color: #b45309; }
+.kontrol-head span.danger { color: #b91c1c; }
+.mode-pilih { max-width: 360px; }
+.kontrol-grup { margin-top: 12px; }
+.kontrol-grup[hidden] { display: none; }
+.kontrol-grup .aksi-baris { flex-wrap: wrap; }
+.kontrol-grup small { display: block; margin-top: 6px; }
+.kontrol-grup small:empty { display: none; }
+.kontrol-grup .btn-aksi { flex: 1 1 0; }
+#grupReset .btn-aksi { width: 100%; max-width: 360px; }
+.kontrol-item { display: flex; flex-direction: column; gap: 6px; }
+.kontrol-item small { font-size: 12px; color: #6b7280; line-height: 1.4; }
+.aksi-baris { display: flex; gap: 6px; }
+.aksi-baris .btn-aksi { flex: 1; }
+.btn-aksi { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; background: #2563eb; color: #fff; border: 0; border-radius: 6px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.btn-aksi[hidden] { display: none; }
+.btn-aksi:hover { background: #1d4ed8; }
+.btn-aksi:disabled { background: #e5e7eb; color: #9ca3af; cursor: not-allowed; }
+.btn-aksi.menonjol, .btn-aksi.btn-stop { background: #dc2626; }
+.btn-aksi.menonjol:hover, .btn-aksi.btn-stop:hover { background: #b91c1c; }
+.btn-aksi.btn-mode { background: #f1f3f5; color: #222; border: 1px solid #dee2e6; }
+.btn-aksi.btn-mode:hover { background: #e5e7eb; }
+.btn-aksi.btn-mode.aktif { background: #2563eb; color: #fff; border-color: #2563eb; }
+.btn-aksi svg { flex: none; }
+.kontrol select { min-height: 44px; border: 1px solid #dee2e6; border-radius: 6px; background: #f8f9fa; font-size: 13px; padding: 0 6px; }
+.kontrol select:disabled { opacity: .6; cursor: not-allowed; }
+.dlg { border: 0; border-radius: 10px; padding: 16px; width: min(92vw, 340px); text-align: left; }
+.dlg::backdrop { background: rgba(17,24,39,.45); }
+.dlg h3 { margin: 0 0 6px; font-size: 16px; }
+.dlg p { margin: 0 0 10px; font-size: 14px; color: #374151; line-height: 1.5; }
+.dlg label { font-size: 13px; font-weight: 600; }
+.dlg input { display: block; width: 100%; min-height: 44px; margin: 4px 0 8px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 16px; letter-spacing: .3em; }
+.dlg .dlg-pesan { min-height: 18px; margin: 0 0 8px; font-size: 13px; color: #b91c1c; }
+.dlg-aksi { display: flex; justify-content: flex-end; gap: 8px; }
+.dlg-aksi button { min-height: 44px; padding: 0 16px; border: 1px solid #dee2e6; border-radius: 6px; background: #f1f3f5; font-size: 14px; font-weight: 600; cursor: pointer; }
+.dlg-aksi .ok { background: #2563eb; border-color: #2563eb; color: #fff; }
+
+/* Mobile (< 640 px): padding 16, satu kolom, teks 12-18 px */
+@media (max-width: 640px) {
+    body { padding: 12px 0 32px; }
+    .topbar, .wrap { margin-left: 16px; margin-right: 16px; }
+    .topbar { padding: 8px 10px; gap: 6px; }
+    .nav-links { gap: 4px; }
+    .nav-btn, .btn-csv { font-size: 12px; padding: 0 10px; }
+    .btn-csv .txt { display: none; }
+    .btn-csv { padding: 0 12px; }
+    h1 { font-size: 1.1rem; margin: 12px 0 10px; }
+    .container { gap: 8px; }
+    .card { flex: 1 1 100%; display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; text-align: left; }
+    .card h2 { margin: 0; font-size: 14px; }
+    .card svg { width: 18px; height: 18px; margin-right: 6px; }
+    .nilai { font-size: 18px; }
+    #val_diagnosis { font-size: 14px; text-align: right; }
+    .panel { padding: 10px 12px; }
+    .table-container { margin-top: 12px; }
+    .table-head h3 { font-size: 14px; }
+    .table-head span { font-size: 12px; }
+    table { font-size: 12px; }
+    th, td { padding: 8px 6px; white-space: nowrap; }
+    .kontrol { margin-top: 12px; }
+    .kontrol-head h3 { font-size: 14px; }
+    .kontrol-head span { font-size: 12px; }
+    .mode-pilih { max-width: none; }
+    .kontrol-grup { margin-top: 10px; }
+    #grupReset .btn-aksi { max-width: none; }
+    .kontrol-item small { font-size: 11px; }
+    .btn-aksi { min-height: 40px; font-size: 11px; padding: 0 8px; gap: 4px; }
+    .btn-aksi svg { width: 16px; height: 16px; }
+    .kontrol select { min-height: 40px; font-size: 11px; }
+    .dlg { padding: 12px; }
+    .dlg h3 { font-size: 14px; }
+    .dlg p { font-size: 13px; }
+}

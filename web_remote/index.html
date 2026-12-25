@@ -62,12 +62,12 @@
   border-radius: 6px;
   font-size: 13px;
   font-weight: 600;
-  padding: 0 12px;
+  padding: 0 14px;
   min-height: 40px;
   cursor: pointer;
 }
 .view-btn.active { background: #2563eb; border-color: #2563eb; color: #fff; }
-.section-alur { margin-top: 16px; text-align: left; }
+.section-alur { margin-top: 12px; text-align: left; }
 .section-alur h2.section-title { margin: 0 0 10px; font-size: 16px; }
 .topbar-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 body[data-view='dashboard'] [data-section='alur'] { display: none; }
@@ -78,16 +78,15 @@ body[data-view='alur'] [data-section='dashboard'] { display: none; }
 @media (max-width: 640px) {
   .topbar { flex-wrap: wrap; }
   .view-tabs { width: 100%; }
-  .view-btn { flex: 1 1 0; padding: 0 6px; font-size: 12px; }
+  .view-btn { flex: 1 1 0; padding: 0 8px; font-size: 12px; }
 }
 </style>
 </head>
-<body class='page-dash' data-view='all'>
+<body class='page-dash' data-view='dashboard'>
 <div class='topbar'>
   <div class='view-tabs' role='tablist' aria-label='Tampilan halaman'>
-    <button type='button' class='view-btn active' data-view='all'>Semua</button>
-    <button type='button' class='view-btn' data-view='dashboard'>Dashboard</button>
-    <button type='button' class='view-btn' data-view='alur'>Alur Sistem</button>
+    <button type='button' class='view-btn active' role='tab' aria-selected='true' data-view='dashboard'>Dashboard</button>
+    <button type='button' class='view-btn' role='tab' aria-selected='false' data-view='alur'>Alur Sistem</button>
   </div>
   <div class='topbar-status'>
     <span id='badgeBroker' class='badge-mqtt'>MQTT: Terputus</span>
@@ -159,19 +158,32 @@ body[data-view='alur'] [data-section='dashboard'] { display: none; }
         <small id='infoReset'></small>
       </div>
     </section>
+
+    <div class='panel table-container'>
+      <div class='table-head'>
+        <h3>Riwayat Pemantauan Terbaru</h3>
+        <span id='logCount'>0 data terekam</span>
+      </div>
+      <table id='logTable'>
+        <thead>
+          <tr><th>Waktu</th><th>Uptime (ms)</th><th>Kelembapan</th><th>Air Sungai</th><th>Arus</th><th>Pompa</th><th>Diagnosis</th></tr>
+        </thead>
+        <tbody id='logBody'></tbody>
+      </table>
+    </div>
   </section>
 
   <section class='panel section-alur' data-section='alur' aria-labelledby='judulAlur'>
     <h2 id='judulAlur' class='section-title'>Alur Sistem Irigasi IoT</h2>
     <div class='panel toolbar'>
       <div class='mode-group' id='modeGroup'>
-        <button type='button' class='mode-btn active' data-mode='LIVE'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M9.348 14.652a3.75 3.75 0 0 1 0-5.304m5.304 0a3.75 3.75 0 0 1 0 5.304m-7.425 2.121a6.75 6.75 0 0 1 0-9.546m9.546 0a6.75 6.75 0 0 1 0 9.546M5.106 18.894c-3.808-3.807-3.808-9.98 0-13.788m13.788 0c3.808 3.807 3.808 9.98 0 13.788M12 12h.008v.008H12V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/></svg>Live</button>
-        <button type='button' class='mode-btn' data-mode='STANDBY'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M14.25 9v6m-4.5 0V9M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>Standby</button>
-        <button type='button' class='mode-btn' data-mode='NORMAL'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 0 1 0 .656l-5.603 3.113a.375.375 0 0 1-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112Z"/></svg>Normal</button>
-        <button type='button' class='mode-btn' data-mode='DRY_RUN_AIR'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 0 0 4.5 4.5H18a3.75 3.75 0 0 0 1.332-7.257 3 3 0 0 0-3.758-3.848 5.25 5.25 0 0 0-10.233 2.33A4.502 4.502 0 0 0 2.25 15Z"/></svg>Air Habis</button>
-        <button type='button' class='mode-btn' data-mode='OVERCURRENT'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg>Overcurrent</button>
-        <button type='button' class='mode-btn' data-mode='DRY_RUN'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>Dry Run</button>
-        <button type='button' class='mode-btn' data-mode='DRY_RUN_TUNGGU'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>Tunggu Dry</button>
+        <button type='button' class='mode-btn active' data-mode='LIVE'><svg class='icon' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M9.348 14.652a3.75 3.75 0 0 1 0-5.304m5.304 0a3.75 3.75 0 0 1 0 5.304m-7.425 2.121a6.75 6.75 0 0 1 0-9.546m9.546 0a6.75 6.75 0 0 1 0 9.546M5.106 18.894c-3.808-3.807-3.808-9.98 0-13.788m13.788 0c3.808 3.807 3.808 9.98 0 13.788M12 12h.008v.008H12V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/></svg>Live</button>
+        <button type='button' class='mode-btn' data-mode='STANDBY'><svg class='icon' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M14.25 9v6m-4.5 0V9M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>Standby</button>
+        <button type='button' class='mode-btn' data-mode='NORMAL'><svg class='icon' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 0 1 0 .656l-5.603 3.113a.375.375 0 0 1-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112Z"/></svg>Normal</button>
+        <button type='button' class='mode-btn' data-mode='DRY_RUN_AIR'><svg class='icon' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 0 0 4.5 4.5H18a3.75 3.75 0 0 0 1.332-7.257 3 3 0 0 0-3.758-3.848 5.25 5.25 0 0 0-10.233 2.33A4.502 4.502 0 0 0 2.25 15Z"/></svg>Air Habis</button>
+        <button type='button' class='mode-btn' data-mode='OVERCURRENT'><svg class='icon' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg>Overcurrent</button>
+        <button type='button' class='mode-btn' data-mode='DRY_RUN'><svg class='icon' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>Dry Run</button>
+        <button type='button' class='mode-btn' data-mode='DRY_RUN_TUNGGU'><svg class='icon' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.8' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>Tunggu Dry</button>
       </div>
       <span id='uptimeText' class='uptime'>0 ms</span>
     </div>
@@ -286,21 +298,6 @@ body[data-view='alur'] [data-section='dashboard'] { display: none; }
     </section>
   </section>
 
-  <section data-section='dashboard'>
-    <div class='panel table-container'>
-      <div class='table-head'>
-        <h3>Riwayat Pemantauan Terbaru</h3>
-        <span id='logCount'>0 data terekam</span>
-      </div>
-      <table id='logTable'>
-        <thead>
-          <tr><th>Waktu</th><th>Uptime (ms)</th><th>Kelembapan</th><th>Air Sungai</th><th>Arus</th><th>Pompa</th><th>Diagnosis</th></tr>
-        </thead>
-        <tbody id='logBody'></tbody>
-      </table>
-    </div>
-  </section>
-
   <dialog id='dlgKontrol' class='dlg'>
     <form method='dialog' id='formKontrol'>
       <h3 id='dlgJudul'>Konfirmasi</h3>
@@ -327,7 +324,11 @@ document.addEventListener('DOMContentLoaded', () => {
     btn.addEventListener('click', () => {
       const view = btn.dataset.view;
       document.body.dataset.view = view;
-      tabs.forEach(b => b.classList.toggle('active', b === btn));
+      tabs.forEach(b => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+      });
     });
   });
 });

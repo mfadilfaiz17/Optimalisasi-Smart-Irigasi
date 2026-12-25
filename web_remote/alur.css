@@ -1,0 +1,187 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.mode-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #1e293b;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mode-btn.active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+.mode-btn .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.uptime {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  white-space: nowrap;
+}
+.scene-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #e0f2fe;
+}
+#scene {
+  display: block;
+  width: 100%;
+  min-width: 680px;
+  height: auto;
+}
+.hot {
+  cursor: pointer;
+}
+.lbl {
+  font-size: 13px;
+  font-weight: 700;
+  fill: #0f172a;
+}
+.lbl.dark {
+  fill: #0f172a;
+}
+.chip {
+  font-size: 11px;
+  font-weight: 700;
+  fill: #fff;
+}
+.lcd {
+  font-family: monospace;
+  font-size: 12px;
+  fill: #dcfce7;
+}
+.msg {
+  font-size: 11px;
+  fill: #14532d;
+}
+.soil {
+  fill: #854d0e;
+}
+.pipe {
+  fill: none;
+  stroke: #64748b;
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.flow {
+  fill: none;
+  stroke: #38bdf8;
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 12 10;
+  opacity: 0;
+}
+.cable {
+  fill: none;
+  stroke: #334155;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.power-flow {
+  fill: none;
+  stroke: #facc15;
+  stroke-width: 3;
+  stroke-dasharray: 8 8;
+  opacity: 0;
+}
+.signal-wire {
+  fill: none;
+  stroke: #22c55e;
+  stroke-width: 3;
+  stroke-dasharray: 6 6;
+}
+.pump-body {
+  fill: #94a3b8;
+  stroke: #334155;
+  stroke-width: 3;
+}
+.relay {
+  fill: #334155;
+}
+#boxLed {
+  fill: #eab308;
+}
+.spark, .lock, .spray, .bubbles {
+  opacity: 0;
+}
+#scene.pump-on .flow,
+#scene.pump-on .spray,
+#scene.pump-on .bubbles {
+  opacity: 1;
+}
+#scene.power-on .power-flow {
+  opacity: 1;
+}
+#scene.fault-overcurrent .spark,
+#scene.fault-dry .lock {
+  opacity: 1;
+}
+#scene.paused * {
+  animation-play-state: paused !important;
+}
+.hint {
+  margin: 8px 0 12px;
+  font-size: 12px;
+  color: #64748b;
+}
+.info h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.info p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #334155;
+}
+.info h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.info dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.info dl div {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.info dt {
+  font-size: 11px;
+  color: #64748b;
+}
+.info dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}

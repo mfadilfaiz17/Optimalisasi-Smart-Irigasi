@@ -10,6 +10,9 @@
 #include <Preferences.h>
 #include <esp_task_wdt.h>
 #include <esp_system.h>
+#if __has_include(<esp_arduino_version.h>)
+  #include <esp_arduino_version.h>
+#endif
 
 #define MATIKAN_BROWNOUT_DETECTOR 0 // 0 = aktif (rekomendasi), 1 = nonaktif (darurat)
 #define AKTIFKAN_LOG_NVS          1 // 1 = simpan histori reset & tegangan ke NVS
@@ -20,10 +23,20 @@
 #endif
 
 // --- Konfigurasi ---
-const char* WIFI_STA_SSID = "Mimi kos";
-const char* WIFI_STA_PASS = "43211234";
+struct KredensialWiFi {
+  const char* ssid;
+  const char* pass;
+};
 
-const char* FONNTE_TOKEN  = "8SMX9TeCE5Ksuy7tvhCh";
+const KredensialWiFi DAFTAR_WIFI[] = {
+  {"Mimi kos",      "43211234"},
+  {"Redmi 10 2022", "modal123"},
+  {"Mahasiswa",     "@Polindra2026"},
+};
+const size_t JUMLAH_WIFI = sizeof(DAFTAR_WIFI) / sizeof(DAFTAR_WIFI[0]);
+int g_idxWiFiTerakhir = -1;
+
+const char* FONNTE_TOKEN  = "YpT1LFVjqiEniD9s53MP";
 const char* FONNTE_TARGET = "6285225409871";
 const char* KONTROL_PIN   = "4444";
 
@@ -35,14 +48,27 @@ const int PIN_RELAY = 26;
 const int PIN_SDA   = 21;
 const int PIN_SCL   = 22;
 
-const int ADC_KERING = 3320;
-const int ADC_BASAH  = 2500;
-const float ARUS_MIN = 0.195f;
-const float ARUS_MAX = 0.455f;
+const bool FLOAT_ACTIVE_LOW = true;
 
-const unsigned long JEDA_START_PROTEKSI_MS = 2000UL; // Jeda awal pompa buang gelembung
-const int BATAS_HITUNGAN_DRY = 12;
-const int BATAS_HITUNGAN_OC  = 3;
+const int ADC_KERING   = 4095;
+const int ADC_BASAH    = 1200;
+const int SOIL_ERR_MIN = 50;
+const int SOIL_ERR_MAX = 4095; // sementara, sesuaikan setelah kalibrasi fisik
+
+const float ARUS_MIN          = 0.145f;
+const float ARUS_MAX          = 0.455f;
+const float ARUS_SHORT        = 1.500f;
+const float BATAS_BUS_WARN_V  = 4.30f;
+const float BATAS_BUS_CUT_V   = 3.30f;
+
+const unsigned long JEDA_START_PROTEKSI_MS = 2000UL;
+const int BATAS_HITUNGAN_DRY   = 20;
+const int BATAS_HITUNGAN_OC    = 5;
+const int BATAS_HITUNGAN_SHORT = 3;
+const int BATAS_HITUNGAN_DROP  = 5;
+
+volatile uint8_t g_modeLog = 0;
+volatile int g_rawSoilSampleTerakhir = 0;
 
 // --- Struktur Data ---
 struct DataSensorMentah {
@@ -65,6 +91,21 @@ struct DataSistem {
 struct PesanWA {
   char isi[240];
 };
+
+// --- Handle & Metrik Debug Runtime FreeRTOS ---
+TaskHandle_t hTaskProteksi = NULL;
+TaskHandle_t hTaskSensor   = NULL;
+TaskHandle_t hTaskHMI      = NULL;
+TaskHandle_t hTaskWeb      = NULL;
+TaskHandle_t hTaskWA       = NULL;
+
+volatile uint32_t g_cntProteksi = 0;
+volatile uint32_t g_cntSensor   = 0;
+volatile uint32_t g_cntHMI      = 0;
+volatile uint32_t g_cntWeb      = 0;
+volatile uint32_t g_cntWA       = 0;
+volatile uint32_t g_maxDurProteksiUs = 0;
+volatile uint32_t g_maxDurSensorUs   = 0;
 
 // --- Variabel Global ---
 WebServer server(80);
@@ -109,13 +150,87 @@ volatile bool g_terkunci = false;
 volatile bool g_kunciDariManual = false;
 volatile uint8_t g_percobaanDry = 0;
 volatile uint32_t g_tungguDrySampai = 0;
+volatile float g_skorFuzzyTerakhir = 0.0f;
 uint8_t g_pinGagal = 0;
 uint32_t g_blokirSampai = 0;
 
 char prevBaris0[17] = "";
 char prevBaris1[17] = "";
 
+// --- Fungsi Fuzzy Logic Sugeno Orde-Nol ---
+float trimf(float x, float a, float b, float c) {
+  if (x <= a || x >= c) return 0.0f;
+  if (x == b) return 1.0f;
+  return (x < b) ? ((x - a) / (b - a)) : ((c - x) / (c - b));
+}
+
+float trapmf(float x, float a, float b, float c, float d) {
+  if (x <= a || x >= d) return 0.0f;
+  if (x >= b && x <= c) return 1.0f;
+  return (x < b) ? ((x - a) / (b - a)) : ((d - x) / (d - c));
+}
+
+// Output: Skor kebutuhan irigasi (0..100). ON jika skor >= 55, OFF jika skor <= 35
+float hitungFuzzyIrigasi(int persenTanah, bool airAda, float arusPompa, bool cekArus) {
+  if (!airAda) return 0.0f;
+
+  // 1. Fuzzifikasi Kelembapan Tanah
+  float muKering = trapmf((float)persenTanah, -1.0f, 0.0f, 30.0f, 45.0f);
+  float muLembap = trimf((float)persenTanah, 35.0f, 50.0f, 65.0f);
+  float muBasah  = trapmf((float)persenTanah, 55.0f, 70.0f, 100.0f, 101.0f);
+
+  // 2. Fuzzifikasi Kondisi Beban Arus (dinonaktifkan sementara di skor ON/OFF agar tidak chattering;
+  //    proteksi arus ditangani oleh latch OVERCURRENT / DRY-RUN di lapisan pengaman)
+  (void)arusPompa;
+  (void)cekArus;
+  float muArusNormal   = 1.0f;
+  float muArusGangguan = 0.0f;
+
+  // 3. Evaluasi Rule Base Fuzzy (Singleton: Tinggi=90, Sedang=50, Mati=0)
+  float w1 = min(muKering, muArusNormal);
+  float w2 = min(muLembap, muArusNormal);
+  float w3 = muBasah;
+  float w4 = muArusGangguan;
+
+  float totalBobot = w1 + w2 + w3 + w4;
+  if (totalBobot <= 0.0001f) return 0.0f;
+
+  // 4. Defuzzifikasi Weighted Average
+  return (w1 * 90.0f + w2 * 50.0f + w3 * 0.0f + w4 * 0.0f) / totalBobot;
+}
+
+// --- Fungsi Debug Runtime FreeRTOS (Ketik 'd' di Serial Monitor) ---
+void cetakDebugRTOS() {
+  Serial.println("\n=== DEBUG RUNTIME FREERTOS (ESP32 DUAL-CORE) ===");
+  Serial.printf("Uptime: %lu ms | Free Heap: %u bytes | Min Free Heap: %u bytes\n",
+                (unsigned long)millis(), (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
+  Serial.println("Task Name      | Core | Prio | State | Stack Sisa (Word) | Jumlah Siklus | Max Eksekusi");
+  Serial.println("---------------------------------------------------------------------------------------");
+
+  auto cetakBaris = [](const char* nama, TaskHandle_t h, int core, uint32_t cnt, uint32_t maxUs) {
+    if (h == NULL) return;
+    UBaseType_t stackSisa = uxTaskGetStackHighWaterMark(h);
+    UBaseType_t prio = uxTaskPriorityGet(h);
+    eTaskState st = eTaskGetState(h);
+    const char* stStr = (st == eRunning) ? "RUN" : (st == eReady) ? "READY" : (st == eBlocked) ? "BLOCK" : "OTHER";
+    Serial.printf("%-14s |  %d   |  %2u  | %-5s | %17u | %13lu | %8lu us\n",
+                  nama, core, (unsigned)prio, stStr, (unsigned)stackSisa, (unsigned long)cnt, (unsigned long)maxUs);
+  };
+
+  cetakBaris("TaskProteksi", hTaskProteksi, 1, g_cntProteksi, g_maxDurProteksiUs);
+  cetakBaris("TaskSensor",   hTaskSensor,   1, g_cntSensor,   g_maxDurSensorUs);
+  cetakBaris("TaskHMI",      hTaskHMI,      1, g_cntHMI,      0);
+  cetakBaris("TaskWeb",      hTaskWeb,      0, g_cntWeb,      0);
+  cetakBaris("TaskWA",       hTaskWA,       0, g_cntWA,       0);
+  Serial.println("=======================================================================================\n");
+}
+
 // --- Utilitas & Log NVS ---
+bool bacaFloatAirAda() {
+  int lvl = digitalRead(PIN_FLOAT);
+  return FLOAT_ACTIVE_LOW ? (lvl == LOW) : (lvl == HIGH);
+}
+
 const char* namaReset(esp_reset_reason_t r) {
   switch (r) {
     case ESP_RST_POWERON:  return "POWERON";
@@ -158,7 +273,6 @@ void catatSampelBusV(float v) {
   }
 }
 
-// Catatan: jangan panggil fungsi nvs*() sambil memegang mutexI2C atau mutexData
 void nvsInit() {
 #if AKTIFKAN_LOG_NVS
   prefs.begin("irigasi_log", false);
@@ -225,7 +339,7 @@ void nvsCetakLog() {
                   (g_minBusV < 90.0f) ? (float)g_minBusV : 0.0f,
                   g_nvsStopSave ? "JEDA" : "AKTIF");
     Serial.printf("HISTORI: %s\n", g_nvsHistori.length() ? g_nvsHistori.c_str() : "(kosong)");
-    Serial.println("Perintah: i=info | l=log NVS | x=hapus log & jeda | r=reset error\n");
+    Serial.println("Perintah: d=debug RTOS | i=info | l=log NVS | x=hapus log | r=reset error\n");
     xSemaphoreGive(mutexNVS);
   }
 #else
@@ -320,6 +434,7 @@ void nvsCatatDiag(const char* diag) {
   else if (strcmp(diag, "OVERCURRENT") == 0)    nvsSimpanStage("OC_LOCK");
   else if (strcmp(diag, "DRY RUN") == 0)        nvsSimpanStage("DRY_LOCK");
   else if (strcmp(diag, "DRY RUN TUNGGU") == 0) nvsSimpanStage("DRY_WAIT");
+  else if (strcmp(diag, "LOW VOLT") == 0)       nvsSimpanStage("LOW_V");
 }
 
 void antrekanNotifikasiWA(const char* pesan) {
@@ -336,14 +451,16 @@ void sinkronkan4BitLCD() {
   lcd->command(0x33);
   delay(5);
   lcd->command(0x32);
-  delay(1);
-  lcd->command(0x28);
-  delayMicroseconds(150);
-  lcd->command(0x0C);
-  delayMicroseconds(150);
+  delay(2);
+  lcd->command(0x28); // 4-bit, 2 baris, 5x8
+  delayMicroseconds(200);
+  lcd->command(0x0C); // Display ON, cursor OFF
+  delayMicroseconds(200);
+  lcd->command(0x06); // Entry mode normal
+  delayMicroseconds(200);
+  lcd->backlight();
 }
 
-// Fungsi I2C berikut wajib dipanggil saat mutexI2C dipegang (atau di setup)
 bool cobaInitINA219() {
   Wire.beginTransmission(0x40);
   if (Wire.endTransmission() != 0) {
@@ -359,7 +476,10 @@ bool cobaInitINA219() {
   Wire.setTimeOut(50);
   g_inaAktif = true;
 
-  catatSampelBusV(ina219.getBusVoltage_V());
+  float vBusInit = ina219.getBusVoltage_V();
+  if (vBusInit >= 0.5f && vBusInit <= 15.0f) {
+    catatSampelBusV(vBusInit);
+  }
   return true;
 }
 
@@ -387,7 +507,6 @@ bool cobaInitLCD() {
   return false;
 }
 
-// Clock recovery 9 pulse SCL jika bus I2C macet akibat noise pompa
 void pulihkanBusI2C() {
   Wire.end();
   pinMode(PIN_SDA, INPUT_PULLUP);
@@ -440,13 +559,16 @@ void tulisLCDLive(const char* baris0, const char* baris1, bool paksaTulis = fals
   }
 }
 
-// 32 sampel dalam 1 siklus PLN 50Hz (20 ms), lalu trimmed mean 16 data tengah
 int bacaADCTahanNoise() {
   int sampel[32];
+  unsigned long nextUs = micros();
   for (int i = 0; i < 32; i++) {
     sampel[i] = analogRead(PIN_SOIL);
-    delayMicroseconds(625);
+    nextUs += 625;
+    long tunggu = (long)(nextUs - micros());
+    if (tunggu > 0 && tunggu < 2000) delayMicroseconds((unsigned int)tunggu);
   }
+  g_rawSoilSampleTerakhir = sampel[0];
 
   for (int i = 1; i < 32; i++) {
     int key = sampel[i];
@@ -518,6 +640,7 @@ void handleDataSensor() {
                 ", \"arus\": " + String(salinan.arus, 3) +
                 ", \"pompa\": \"" + String(salinan.pompaAktif ? "AKTIF" : "MATI") + "\"" +
                 ", \"diagnosis\": \"" + String(salinan.statusDiagnosis) + "\"" +
+                ", \"fuzzy_skor\": " + String(g_skorFuzzyTerakhir, 1) +
                 ", \"uptime_ms\": " + String(salinan.uptimeMs) + "}";
 
   server.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate");
@@ -636,16 +759,16 @@ void handleStatusKontrol() {
   server.send(200, "application/json", json);
 }
 
-// --- Core 1: Task Sensor ---
+// --- Core 1: Task Sensor (TRIMMED-MEAN 50Hz -> ASYMMETRIC EMA) ---
 void taskSensor(void* pvParameters) {
   TickType_t xLastWakeTime = xTaskGetTickCount();
   const TickType_t xFrequency = pdMS_TO_TICKS(60);
 
-  float adcEMA = bacaADCTahanNoise();
+  float adcEMA = (float)bacaADCTahanNoise();
   int hitunganAirLow = 0;
   int hitunganAirHigh = 0;
   int hitunganSoilError = 0;
-  bool airTervalidasi = (digitalRead(PIN_FLOAT) == HIGH);
+  bool airTervalidasi = bacaFloatAirAda();
   bool pernahKosong = !airTervalidasi;
   bool soilTervalidasi = true;
 
@@ -656,6 +779,9 @@ void taskSensor(void* pvParameters) {
   bool sudahHitungOffset = false;
 
   for (;;) {
+    uint32_t tMulaiUs = micros();
+    g_cntSensor++;
+
     uint32_t sekarang = millis();
     bool pompaKini = g_pompaSedangAktif;
 
@@ -672,7 +798,7 @@ void taskSensor(void* pvParameters) {
 
     int adcMentah = bacaADCTahanNoise();
 
-    if (adcMentah < 900 || adcMentah > 3950) {
+    if (adcMentah < SOIL_ERR_MIN || adcMentah > SOIL_ERR_MAX) {
       hitunganSoilError++;
       if (hitunganSoilError >= 50) soilTervalidasi = false;
     } else {
@@ -680,35 +806,53 @@ void taskSensor(void* pvParameters) {
       soilTervalidasi = true;
     }
 
-    // Kompensasi pergeseran ADC saat pompa aktif & smoothing EMA
+    // Switching blanking 450 ms + Asymmetric EMA + Slew-rate limiter saat pompa ON
+    bool emaDiupdate = false;
+    float alphaLog = pompaKini ? 0.08f : 0.22f;
+    float offsetAktifLog = 0.0f;
+    float adcKoreksiLog = (float)adcMentah;
     if (soilTervalidasi && (sekarang - waktuTransisiPompa >= 450)) {
+      emaDiupdate = true;
       if (pompaKini && !sudahHitungOffset) {
         sudahHitungOffset = true;
         offsetDinamisPompa = constrain(adcSebelumPompa - (float)adcMentah, -150.0f, 150.0f);
       }
+      offsetAktifLog = pompaKini ? offsetDinamisPompa : 0.0f;
+      float adcTerkoreksi = constrain((float)adcMentah + offsetAktifLog, 0.0f, 4095.0f);
+      adcKoreksiLog = adcTerkoreksi;
+      float alpha = alphaLog;
+      float selisih = alpha * (adcTerkoreksi - adcEMA);
 
-      float adcTerkoreksi = constrain((float)adcMentah + (pompaKini ? offsetDinamisPompa : 0.0f), 0.0f, 4095.0f);
-      float alpha = (adcTerkoreksi < adcEMA) ? 0.08f : 0.22f;
-      float adcTarget = ((1.0f - alpha) * adcEMA) + (alpha * adcTerkoreksi);
       if (pompaKini) {
-        float langkah = constrain(adcTarget - adcEMA, -1.5f, 1.5f);
-        adcEMA += langkah;
-      } else {
-        adcEMA = adcTarget;
+        selisih = constrain(selisih, -1.5f, 1.5f);
       }
+      adcEMA += selisih;
     }
 
-    int persenTanah = constrain(map((int)adcEMA, ADC_KERING, ADC_BASAH, 0, 100), 0, 100);
+    int adcEmaBulat = constrain((int)(adcEMA + 0.5f), 0, 4095);
+    int persenTanah = constrain(map(adcEmaBulat, ADC_KERING, ADC_BASAH, 0, 100), 0, 100);
 
     static uint32_t logSoilTerakhir = 0;
-    if (millis() - logSoilTerakhir >= 1000) {
+    if (g_modeLog == 2 && (millis() - logSoilTerakhir >= 500)) {
       logSoilTerakhir = millis();
       Serial.printf("[SOIL] adc=%d ema=%d persen=%d valid=%d pompa=%d\n",
-                    adcMentah, (int)adcEMA, persenTanah, (int)soilTervalidasi, (int)pompaKini);
+                    adcMentah, adcEmaBulat, persenTanah, (int)soilTervalidasi, (int)pompaKini);
+    } else if (g_modeLog == 4) {
+      Serial.printf("%lu,%d,%d,%.2f,%.2f,%.4f,%d,%d,%d,%.2f,%d\n",
+                    (unsigned long)sekarang,
+                    g_rawSoilSampleTerakhir,
+                    adcMentah,
+                    offsetAktifLog,
+                    adcKoreksiLog,
+                    adcEMA,
+                    adcEmaBulat,
+                    persenTanah,
+                    (int)pompaKini,
+                    alphaLog,
+                    (int)emaDiupdate);
     }
 
-    // Debounce float switch (tunggu lebih lama setelah air pernah kosong)
-    if (digitalRead(PIN_FLOAT) == HIGH) {
+    if (bacaFloatAirAda()) {
       hitunganAirHigh++;
       hitunganAirLow = 0;
       int batasValidHigh = pernahKosong ? 85 : 5;
@@ -727,6 +871,10 @@ void taskSensor(void* pvParameters) {
 
     DataSensorMentah paket = {persenTanah, airTervalidasi, true, soilTervalidasi, sekarang};
     xQueueOverwrite(queueSensor, &paket);
+
+    uint32_t durUs = micros() - tMulaiUs;
+    if (durUs > g_maxDurSensorUs) g_maxDurSensorUs = durUs;
+
     vTaskDelayUntil(&xLastWakeTime, xFrequency);
   }
 }
@@ -737,20 +885,23 @@ void buatPesanWA(const char* label, int tanah, bool air, bool pompa, float arus,
 
   if (strcmp(label, "IRIGASI NORMAL") == 0) {
     judul = manual ? "Siram manual berjalan" : "Irigasi berjalan normal";
-    info = manual ? "Pompa menyala sesuai timer, arus normal." : "Tanah kering, pompa menyala, arus normal.";
+    info = manual ? "Pompa menyala sesuai timer, arus normal." : "Skor fuzzy tinggi, pompa menyala, arus normal.";
   } else if (strcmp(label, "TANAH CUKUP") == 0) {
     judul = "Irigasi selesai";
     info = "Tanah sudah cukup basah, pompa dimatikan.";
   } else if (strcmp(label, "AIR HABIS") == 0) {
     judul = "PERINGATAN: Air habis";
-    info = manual ? "Air  kosong, siram dihentikan. Cek / Isi air, lalu tekan Siram lagi di dashboard."
+    info = manual ? "Air kosong, siram dihentikan. Cek / Isi air, lalu tekan Siram lagi di dashboard."
                   : "Air kosong, pompa ditahan mati. Cek / Isi air, pompa lanjut sendiri setelah air terdeteksi 5 detik.";
   } else if (strcmp(label, "SOIL ERROR") == 0) {
     judul = "PERINGATAN: Sensor tanah error";
     info = "Pembacaan sensor tanah di luar batas wajar. Periksa kabel konektor sensor tanah.";
   } else if (strcmp(label, "OVERCURRENT") == 0) {
     judul = "PERINGATAN: Arus berlebih";
-    info = "Pompa dikunci. Periksa pompa macet atau pipa tersumbat, lalu tekan Reset di dashboard.";
+    info = "Pompa dikunci. Periksa pompa macet, korslet, atau pipa tersumbat, lalu tekan Reset di dashboard.";
+  } else if (strcmp(label, "LOW VOLT") == 0) {
+    judul = "PERINGATAN: Tegangan bus drop";
+    info = "Tegangan jatuh di bawah 3.30V saat pompa aktif. Cek Step-Down, adaptor, dan kabel daya lalu Reset.";
   } else if (strcmp(label, "DRY RUN") == 0) {
     judul = "PERINGATAN: Pompa kering";
     info = "Arus terlalu kecil, pompa dikunci. Periksa pipa isap dan air, lalu tekan Reset di dashboard.";
@@ -759,7 +910,7 @@ void buatPesanWA(const char* label, int tanah, bool air, bool pompa, float arus,
     info = "Pompa dimatikan 30 detik, lalu dicoba sekali lagi.";
   } else if (strcmp(label, "PULIH") == 0) {
     judul = "Sistem kembali normal";
-    info = "Peringatan sebelumnya sudah pulih. Pompa mengikuti aturan tanah 40% - 60%.";
+    info = "Peringatan sebelumnya sudah pulih. Pompa mengikuti inferensi Fuzzy Logic.";
   }
 
   snprintf(out, n, "SMART IRIGASI\n%s\n%s\n\nTanah %d%% | Air %s\nPompa %s %.2f A | Mode %s",
@@ -767,7 +918,7 @@ void buatPesanWA(const char* label, int tanah, bool air, bool pompa, float arus,
            pompa ? "AKTIF" : "MATI", arus, manual ? "Manual" : "Otomatis");
 }
 
-// --- Core 1: Task Proteksi & Kontrol ---
+// --- Core 1: Task Proteksi & Kontrol (FUZZY LOGIC SUGENO) ---
 void taskProteksiDanKontrol(void* pvParameters) {
   vTaskDelay(pdMS_TO_TICKS(5000));
 
@@ -777,7 +928,6 @@ void taskProteksiDanKontrol(void* pvParameters) {
   DataSensorMentah sensor = {0, false, false, true, 0};
   bool pompaMenyala = false;
   bool lockError = false;
-  bool sempatAirKosongSaatLock = false;
   bool kunciDariManual = false;
   char labelDiagnosis[20] = "STANDBY";
   char diagnosisTerkirimWA[20] = "";
@@ -788,9 +938,13 @@ void taskProteksiDanKontrol(void* pvParameters) {
   unsigned long waktuBacaBusIdle = 0;
   unsigned long waktuPulihI2C = 0;
   unsigned long waktuLogDrop = 0;
+  unsigned long waktuLogFuzzy = 0;
   unsigned long waktuTerakhirWA = 0;
   float arusTerakhirValid = 0.0f;
+  float busVTerakhir = -1.0f;
   int hitunganOvercurrent = 0;
+  int hitunganShort = 0;
+  int hitunganBusDrop = 0;
   int hitunganDryRun = 0;
   int gagalI2C = 0;
   bool modeManualSebelumnya = false;
@@ -800,7 +954,14 @@ void taskProteksiDanKontrol(void* pvParameters) {
   unsigned long waktuUlangDry = 0;
   unsigned long waktuArusNormal = 0;
 
+#if defined(ESP_ARDUINO_VERSION) && (ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3, 0, 0))
+  esp_task_wdt_config_t wdtCfg = {10000U, 0, true};
+  if (esp_task_wdt_init(&wdtCfg) == ESP_ERR_INVALID_STATE) {
+    esp_task_wdt_reconfigure(&wdtCfg);
+  }
+#else
   esp_task_wdt_init(10, true);
+#endif
   esp_task_wdt_add(NULL);
 
   if (g_sebabRestart == ESP_RST_TASK_WDT || g_sebabRestart == ESP_RST_INT_WDT || g_sebabRestart == ESP_RST_WDT ||
@@ -821,6 +982,9 @@ void taskProteksiDanKontrol(void* pvParameters) {
   }
 
   for (;;) {
+    uint32_t tMulaiUs = micros();
+    g_cntProteksi++;
+
     esp_task_wdt_reset();
     unsigned long sekarang = millis();
     xQueuePeek(queueSensor, &sensor, 0);
@@ -828,9 +992,10 @@ void taskProteksiDanKontrol(void* pvParameters) {
     if (resetErrorManual) {
       resetErrorManual = false;
       lockError = false;
-      sempatAirKosongSaatLock = false;
       kunciDariManual = false;
       hitunganOvercurrent = 0;
+      hitunganShort = 0;
+      hitunganBusDrop = 0;
       hitunganDryRun = 0;
       strncpy(labelDiagnosis, "STANDBY", sizeof(labelDiagnosis) - 1);
       labelDiagnosis[sizeof(labelDiagnosis) - 1] = '\0';
@@ -843,21 +1008,7 @@ void taskProteksiDanKontrol(void* pvParameters) {
       Serial.println("[PROTEKSI] Reset manual aktif.");
     }
 
-    if (lockError) {
-      if (!sensor.airTersedia) sempatAirKosongSaatLock = true;
-      if (strcmp(labelDiagnosis, "OVERCURRENT") != 0 && !kunciDariManual &&
-          (sensor.persenTanah > 60 || (sempatAirKosongSaatLock && sensor.airTersedia))) {
-        lockError = false;
-        sempatAirKosongSaatLock = false;
-        percobaanDry = 0;
-        hitunganOvercurrent = 0;
-        hitunganDryRun = 0;
-        strncpy(labelDiagnosis, "STANDBY", sizeof(labelDiagnosis) - 1);
-        labelDiagnosis[sizeof(labelDiagnosis) - 1] = '\0';
-        Serial.println("[PROTEKSI] Kunci error dilepas otomatis.");
-      }
-    } else {
-      sempatAirKosongSaatLock = false;
+    if (!lockError) {
       kunciDariManual = false;
     }
 
@@ -877,7 +1028,7 @@ void taskProteksiDanKontrol(void* pvParameters) {
     bool airOk = sensor.statusAirValid && sensor.airTersedia;
     bool izin = airOk && sensor.soilValid && !lockError && !menungguUlang;
 
-    // Lapisan 2: Permintaan dari mode (histeresis otomatis 40% - 60%)
+    // Lapisan 2: Inferensi Fuzzy Logic Sugeno (Otomatis)
     uint32_t nowMs = millis();
     bool siramAktif = manual && (g_siramSampai != 0) && ((int32_t)(g_siramSampai - nowMs) > 0);
     if (!siramAktif) g_siramSampai = 0;
@@ -899,8 +1050,17 @@ void taskProteksiDanKontrol(void* pvParameters) {
       }
     }
 
+    bool cekArusFuzzy = pompaMenyala && (sekarang - waktuStartPompa > JEDA_START_PROTEKSI_MS);
+    float skorFuzzy = hitungFuzzyIrigasi(sensor.persenTanah, airOk, arusTerakhirValid, cekArusFuzzy);
+    g_skorFuzzyTerakhir = skorFuzzy;
     bool minta = manual ? siramAktif
-                        : (pompaMenyala ? (sensor.persenTanah <= 60) : (sensor.persenTanah < 40));
+                        : (pompaMenyala ? (skorFuzzy > 35.0f) : (skorFuzzy >= 55.0f));
+
+    if (g_modeLog == 3 && (sekarang - waktuLogFuzzy >= 1000)) {
+      waktuLogFuzzy = sekarang;
+      Serial.printf("[FUZZY] soil=%d%% air=%d arus=%.3fA skor=%.1f pompa=%d\n",
+                    sensor.persenTanah, (int)airOk, arusTerakhirValid, skorFuzzy, (int)pompaMenyala);
+    }
 
     // Lapisan 3: Aktuator
     bool nyala = minta && izin;
@@ -908,17 +1068,20 @@ void taskProteksiDanKontrol(void* pvParameters) {
     if (nyala != pompaSebelumnya) {
       g_waktuTransisiPompa = sekarang;
       hitunganOvercurrent = 0;
+      hitunganShort = 0;
+      hitunganBusDrop = 0;
       hitunganDryRun = 0;
       if (nyala) {
         waktuStartPompa = sekarang;
         arusTerakhirValid = 0.0f;
-        nvsSimpanStage("POMPA_ON"); // Simpan sebelum relay ON agar bebas gangguan inrush
+        busVTerakhir = -1.0f;
+        nvsSimpanStage("POMPA_ON");
       }
     }
     pompaMenyala = nyala;
 
     if (lockError) {
-      // Pertahankan label OVERCURRENT / DRY RUN saat terkunci
+      // Pertahankan label error saat terkunci
     } else if (sensor.statusAirValid && !sensor.airTersedia) {
       strncpy(labelDiagnosis, "AIR HABIS", sizeof(labelDiagnosis) - 1);
     } else if (!sensor.soilValid) {
@@ -950,6 +1113,7 @@ void taskProteksiDanKontrol(void* pvParameters) {
 
     if (!pompaMenyala) {
       arusTerakhirValid = 0.0f;
+      busVTerakhir = -1.0f;
       gagalI2C = 0;
       waktuArusNormal = 0;
 
@@ -973,33 +1137,84 @@ void taskProteksiDanKontrol(void* pvParameters) {
         float baca = bacaArusMedian();
         if (baca >= 0.0f) {
           float v = bacaBusV();
-          if (v >= 0.0f) catatSampelBusV(v);
+          if (v >= 0.0f) {
+            busVTerakhir = v;
+            catatSampelBusV(v);
+          }
+          if (baca == 0.0f && (sekarang - waktuPulihI2C >= 1500)) {
+            waktuPulihI2C = sekarang;
+            Serial.println("[INA] Terbaca 0.000 A saat pompa ON, re-init INA219...");
+            g_inaAktif = false;
+            cobaInitINA219();
+          }
           gagalI2C = 0;
           arusTerakhirValid = baca;
           arus_A = baca;
           i2cValid = true;
-          if (v >= 0.0f && v < 4.0f && (sekarang - waktuLogDrop >= 2000)) {
+          if (v >= 0.0f && v < BATAS_BUS_WARN_V && (sekarang - waktuLogDrop >= 2000)) {
             waktuLogDrop = sekarang;
-            Serial.printf("[PWR] DROP VIN+=%.2fV saat pompa aktif!\n", v);
+            Serial.printf("[PWR] DROP VIN+=%.2fV (<%.2fV) saat pompa aktif!\n", v, BATAS_BUS_WARN_V);
           }
         } else {
           gagalI2C++;
+          Serial.printf("[INA] Baca arus gagal #%d (g_inaAktif=%d)\n", gagalI2C, (int)g_inaAktif);
           if (gagalI2C >= 2 && (sekarang - waktuPulihI2C >= 1500)) {
             waktuPulihI2C = sekarang;
             pulihkanBusI2C();
+            g_inaAktif = false;
+            cobaInitINA219();
           }
           if (gagalI2C <= 6) {
             arus_A = arusTerakhirValid;
+          } else if (gagalI2C >= 15) {
+            pompaMenyala = false;
+            g_pompaSedangAktif = false;
+            g_waktuTransisiPompa = sekarang;
+            lockError = true;
+            strncpy(labelDiagnosis, "INA ERROR", sizeof(labelDiagnosis) - 1);
+            labelDiagnosis[sizeof(labelDiagnosis) - 1] = '\0';
+            Serial.println("[PROTEKSI] INA219 gagal dibaca berulang! Cek kabel SDA/SCL/VIN.");
           } else {
             arus_A = 0.0f;
-            i2cValid = true;
+            i2cValid = false;
           }
         }
         xSemaphoreGive(mutexI2C);
       }
     }
 
-    // Proteksi arus pompa (Overcurrent & Dry Run)
+    if (pompaMenyala && i2cValid) {
+      if (arus_A >= ARUS_SHORT) {
+        hitunganShort++;
+        if (hitunganShort >= BATAS_HITUNGAN_SHORT) {
+          pompaMenyala = false;
+          g_pompaSedangAktif = false;
+          g_waktuTransisiPompa = sekarang;
+          lockError = true;
+          strncpy(labelDiagnosis, "OVERCURRENT", sizeof(labelDiagnosis) - 1);
+          labelDiagnosis[sizeof(labelDiagnosis) - 1] = '\0';
+          Serial.printf("[PROTEKSI] SHORT %.3f A! Cek dioda/pompa.\n", arus_A);
+        }
+      } else {
+        hitunganShort = 0;
+      }
+
+      if (pompaMenyala && busVTerakhir >= 0.0f && busVTerakhir < BATAS_BUS_CUT_V) {
+        hitunganBusDrop++;
+        if (hitunganBusDrop >= BATAS_HITUNGAN_DROP) {
+          pompaMenyala = false;
+          g_pompaSedangAktif = false;
+          g_waktuTransisiPompa = sekarang;
+          lockError = true;
+          strncpy(labelDiagnosis, "LOW VOLT", sizeof(labelDiagnosis) - 1);
+          labelDiagnosis[sizeof(labelDiagnosis) - 1] = '\0';
+          Serial.printf("[PROTEKSI] BUS DROP %.2fV (<%.2fV)! Pompa dikunci.\n", busVTerakhir, BATAS_BUS_CUT_V);
+        }
+      } else {
+        hitunganBusDrop = 0;
+      }
+    }
+
     if (pompaMenyala && i2cValid && (sekarang - waktuStartPompa > JEDA_START_PROTEKSI_MS)) {
       if (arus_A > ARUS_MAX) {
         hitunganOvercurrent++;
@@ -1018,6 +1233,8 @@ void taskProteksiDanKontrol(void* pvParameters) {
         hitunganDryRun++;
         hitunganOvercurrent = 0;
         waktuArusNormal = 0;
+        Serial.printf("[DRY] hitungan=%d/%d | arus=%.3fA | bus=%.2fV | ina=%d\n",
+                      hitunganDryRun, BATAS_HITUNGAN_DRY, arus_A, busVTerakhir, (int)g_inaAktif);
         if (hitunganDryRun >= BATAS_HITUNGAN_DRY) {
           pompaMenyala = false;
           g_pompaSedangAktif = false;
@@ -1026,7 +1243,6 @@ void taskProteksiDanKontrol(void* pvParameters) {
           if (manual || percobaanDry >= 2) {
             lockError = true;
             kunciDariManual = manual;
-            sempatAirKosongSaatLock = false;
             strncpy(labelDiagnosis, "DRY RUN", sizeof(labelDiagnosis) - 1);
             labelDiagnosis[sizeof(labelDiagnosis) - 1] = '\0';
             Serial.printf("[PROTEKSI] DRY-RUN %.3f A! Pompa dikunci, tekan Reset.\n", arus_A);
@@ -1048,7 +1264,6 @@ void taskProteksiDanKontrol(void* pvParameters) {
       }
     }
 
-    // Satu-satunya titik penulisan relay (active-LOW)
     digitalWrite(PIN_RELAY, pompaMenyala ? LOW : HIGH);
     g_terkunci = lockError;
     g_kunciDariManual = lockError && kunciDariManual;
@@ -1063,6 +1278,7 @@ void taskProteksiDanKontrol(void* pvParameters) {
                          (strcmp(labelDiagnosis, "AIR HABIS") == 0) ||
                          (strcmp(labelDiagnosis, "SOIL ERROR") == 0) ||
                          (strcmp(labelDiagnosis, "OVERCURRENT") == 0) ||
+                         (strcmp(labelDiagnosis, "LOW VOLT") == 0) ||
                          (strcmp(labelDiagnosis, "DRY RUN") == 0) ||
                          (strcmp(labelDiagnosis, "DRY RUN TUNGGU") == 0);
 
@@ -1083,6 +1299,7 @@ void taskProteksiDanKontrol(void* pvParameters) {
     bool peringatanWA = (strcmp(labelDiagnosis, "AIR HABIS") == 0) ||
                         (strcmp(labelDiagnosis, "SOIL ERROR") == 0) ||
                         (strcmp(labelDiagnosis, "OVERCURRENT") == 0) ||
+                        (strcmp(labelDiagnosis, "LOW VOLT") == 0) ||
                         (strcmp(labelDiagnosis, "DRY RUN") == 0) ||
                         (strcmp(labelDiagnosis, "DRY RUN TUNGGU") == 0);
     if (peringatanWA) {
@@ -1106,8 +1323,55 @@ void taskProteksiDanKontrol(void* pvParameters) {
       xSemaphoreGive(mutexData);
     }
 
+    uint32_t durUs = micros() - tMulaiUs;
+    if (durUs > g_maxDurProteksiUs) g_maxDurProteksiUs = durUs;
+
     vTaskDelayUntil(&xLastWakeTime, xFrequency);
   }
+}
+
+bool pilihDanKonekWiFi() {
+  int n = WiFi.scanNetworks();
+  if (n <= 0) {
+    WiFi.scanDelete();
+    Serial.println("[WIFI] Belum ada jaringan dari daftar yang terdeteksi.");
+    return false;
+  }
+
+  int idxTerbaik = -1;
+  int rssiTerbaik = -999;
+  int idxCadangan = -1;
+  int rssiCadangan = -999;
+
+  for (int i = 0; i < n; i++) {
+    String ssidScan = WiFi.SSID(i);
+    int rssi = WiFi.RSSI(i);
+    for (size_t k = 0; k < JUMLAH_WIFI; k++) {
+      if (ssidScan == DAFTAR_WIFI[k].ssid) {
+        if (rssi > rssiTerbaik) {
+          rssiTerbaik = rssi;
+          idxTerbaik = (int)k;
+        }
+        if ((int)k != g_idxWiFiTerakhir && rssi > rssiCadangan) {
+          rssiCadangan = rssi;
+          idxCadangan = (int)k;
+        }
+        break;
+      }
+    }
+  }
+  WiFi.scanDelete();
+
+  int pilih = (g_idxWiFiTerakhir >= 0 && idxCadangan >= 0) ? idxCadangan : idxTerbaik;
+  if (pilih < 0) {
+    Serial.println("[WIFI] Tidak ada dari 3 SSID yang cocok.");
+    return false;
+  }
+
+  g_idxWiFiTerakhir = pilih;
+  Serial.printf("[WIFI] Menyambung ke %s ...\n", DAFTAR_WIFI[pilih].ssid);
+  WiFi.begin(DAFTAR_WIFI[pilih].ssid, DAFTAR_WIFI[pilih].pass);
+  return true;
 }
 
 // --- Core 1: Task HMI, LCD & WiFi ---
@@ -1125,6 +1389,7 @@ void taskHMI(void* pvParameters) {
   uint32_t uptimeTerakhirCetak = 0;
 
   for (;;) {
+    g_cntHMI++;
     unsigned long sekarang = millis();
     bool wifiOk = (WiFi.status() == WL_CONNECTED);
 
@@ -1141,7 +1406,7 @@ void taskHMI(void* pvParameters) {
         }
         if (sudahTampil) {
           ipSudahDiumumkan = true;
-          Serial.println("[WIFI] STA Terhubung: " + ipStr + " (Ketik 'i' info, 'l' log NVS, 'x' hapus log, 'r' reset error)");
+          Serial.println("[WIFI] STA Terhubung (" + WiFi.SSID() + "): " + ipStr + " (Ketik 'd' debug RTOS, 'i' info, 'l' log NVS, 'r' reset error)");
           vTaskDelay(pdMS_TO_TICKS(4000));
         }
       }
@@ -1153,13 +1418,28 @@ void taskHMI(void* pvParameters) {
         Serial.println("[WIFI] Mencoba ulang koneksi STA...");
         WiFi.disconnect(false);
         vTaskDelay(pdMS_TO_TICKS(50));
-        WiFi.begin(WIFI_STA_SSID, WIFI_STA_PASS);
+        pilihDanKonekWiFi();
       }
     }
 
     while (Serial.available() > 0) {
       char cmd = Serial.read();
-      if (cmd == 'i' || cmd == 'I') {
+      if (cmd == 'd' || cmd == 'D' || cmd == '1') {
+        cetakDebugRTOS();
+      } else if (cmd == '0') {
+        g_modeLog = 0;
+        Serial.println("[LOG] Mode 0: Ringkas (status utama saja)");
+      } else if (cmd == '2') {
+        g_modeLog = 2;
+        Serial.println("[LOG] Mode 2: Fokus EMA ([SOIL] tiap 500ms)");
+      } else if (cmd == '3') {
+        g_modeLog = 3;
+        Serial.println("[LOG] Mode 3: Fokus FUZZY ([FUZZY] tiap 1000ms)");
+      } else if (cmd == '4') {
+        g_modeLog = 4;
+        Serial.println("[LOG] Mode 4: CSV EMA tiap 60ms (ketik '0' untuk stop)");
+        Serial.println("ms,raw_1sample,trimmed_50hz,offset_pompa,adc_koreksi,ema_float,ema_bulat,persen,pompa,alpha,update");
+      } else if (cmd == 'i' || cmd == 'I') {
         Serial.printf("[INFO] IP=%s (%s) | RSSI=%ddBm | Bus=%.2fV | minV=%.2fV | INA=%s | Reset=%s | Heap=%u\n",
                       WiFi.localIP().toString().c_str(),
                       wifiOk ? "OK" : "OFF",
@@ -1207,7 +1487,7 @@ void taskHMI(void* pvParameters) {
     if (sekarang - waktuUpdate1000ms >= 1000) {
       waktuUpdate1000ms = sekarang;
 
-      if (salinan.uptimeMs != uptimeTerakhirCetak) {
+      if (g_modeLog == 0 && salinan.uptimeMs != uptimeTerakhirCetak) {
         uptimeTerakhirCetak = salinan.uptimeMs;
         Serial.printf("[%lu ms] Tanah:%3d%% | Air:%-6s | Pompa:%-5s | Bus:%.2fV | Arus:%.3fA | %s\n",
                       (unsigned long)salinan.uptimeMs,
@@ -1219,28 +1499,34 @@ void taskHMI(void* pvParameters) {
                       salinan.statusDiagnosis);
       }
 
-      if (lcd != nullptr && (sekarang - waktuTransisiPompa >= 300) &&
+      if (lcd != nullptr && (sekarang - waktuTransisiPompa >= 800) &&
           xSemaphoreTake(mutexI2C, pdMS_TO_TICKS(80)) == pdTRUE) {
         bool paksaRefresh = false;
+        static unsigned long waktuResyncBerkala = 0;
+        bool resyncSaatPompa = salinan.pompaAktif && (sekarang - waktuResyncBerkala >= 8000);
 
         Wire.beginTransmission(alamatLCD);
         if (Wire.endTransmission() != 0) {
           if (sekarang - waktuPulihLCD >= 2000) {
             waktuPulihLCD = sekarang;
             pulihkanBusI2C();
+            g_inaAktif = false;
             Wire.beginTransmission(alamatLCD);
             if (Wire.endTransmission() == 0) {
               sinkronkan4BitLCD();
+              waktuResyncBerkala = sekarang;
               paksaRefresh = true;
             }
           }
-        } else if (g_lcdPerluResync || (!salinan.pompaAktif && perluSyncSetelahPompaMati)) {
+        } else if (g_lcdPerluResync || resyncSaatPompa || (!salinan.pompaAktif && perluSyncSetelahPompaMati)) {
           g_lcdPerluResync = false;
           perluSyncSetelahPompaMati = false;
+          waktuResyncBerkala = sekarang;
           sinkronkan4BitLCD();
           paksaRefresh = true;
         }
 
+        // 4 halaman seperti versi awal (ganti tiap ~2 detik)
         char baris0[17], baris1[17];
         if (halamanLCD < 2) {
           snprintf(baris0, sizeof(baris0), "Tanah : %3d%%    ", salinan.tanah);
@@ -1264,6 +1550,8 @@ void taskHMI(void* pvParameters) {
           char ketBuf[17];
           if (strcmp(salinan.statusDiagnosis, "OVERCURRENT") == 0) {
             snprintf(ketBuf, sizeof(ketBuf), "BAHAYA >%.3fA", ARUS_MAX);
+          } else if (strcmp(salinan.statusDiagnosis, "LOW VOLT") == 0) {
+            snprintf(ketBuf, sizeof(ketBuf), "DROP <%.2fV", BATAS_BUS_CUT_V);
           } else if (strcmp(salinan.statusDiagnosis, "DRY RUN") == 0) {
             snprintf(ketBuf, sizeof(ketBuf), "KERING <%.3fA", ARUS_MIN);
           } else if (strcmp(salinan.statusDiagnosis, "DRY RUN TUNGGU") == 0) {
@@ -1291,7 +1579,24 @@ void taskHMI(void* pvParameters) {
           }
         }
 
-        tulisLCDLive(baris0, baris1, paksaRefresh);
+        // Sanitasi karakter: pastikan hanya ASCII cetak (0x20-0x7E) agar bebas teks aneh
+        for (int i = 0; i < 16; i++) {
+          if (baris0[i] == '\0') { for (; i < 16; i++) baris0[i] = ' '; break; }
+          if ((uint8_t)baris0[i] < 0x20 || (uint8_t)baris0[i] > 0x7E) baris0[i] = ' ';
+        }
+        baris0[16] = '\0';
+        for (int i = 0; i < 16; i++) {
+          if (baris1[i] == '\0') { for (; i < 16; i++) baris1[i] = ' '; break; }
+          if ((uint8_t)baris1[i] < 0x20 || (uint8_t)baris1[i] > 0x7E) baris1[i] = ' ';
+        }
+        baris1[16] = '\0';
+
+        // Hanya kirim I2C jika ada perubahan teks atau saat paksaRefresh/resync
+        if (paksaRefresh ||
+            strncmp(baris0, prevBaris0, 16) != 0 ||
+            strncmp(baris1, prevBaris1, 16) != 0) {
+          tulisLCDLive(baris0, baris1, paksaRefresh);
+        }
         xSemaphoreGive(mutexI2C);
         halamanLCD = (halamanLCD + 1) % 8;
       }
@@ -1304,7 +1609,10 @@ void taskHMI(void* pvParameters) {
 // --- Core 0: Web Server & WhatsApp ---
 void taskWebServer(void* pvParameters) {
   for (;;) {
-    server.handleClient();
+    g_cntWeb++;
+    if (WiFi.status() == WL_CONNECTED) {
+      server.handleClient();
+    }
     vTaskDelay(pdMS_TO_TICKS(10));
   }
 }
@@ -1331,6 +1639,7 @@ void taskWhatsApp(void* pvParameters) {
 
   for (;;) {
     if (xQueueReceive(queueWA, &paket, portMAX_DELAY) == pdTRUE) {
+      g_cntWA++;
       vTaskDelay(pdMS_TO_TICKS(3500));
 
       uint32_t mulaiTunggu = millis();
@@ -1383,7 +1692,6 @@ void setup() {
   WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
 #endif
 
-  // Kunci relay OFF paling awal (active-LOW)
   digitalWrite(PIN_RELAY, HIGH);
   pinMode(PIN_RELAY, OUTPUT);
 
@@ -1394,7 +1702,7 @@ void setup() {
   delay(300);
 
   g_sebabRestart = esp_reset_reason();
-  Serial.printf("\n=== SMART IRIGASI EXPO FINAL | Reset=%s | CPU=%uMHz | BOD=%s | NVS=%s ===\n",
+  Serial.printf("\n=== SMART IRIGASI EXPO FINAL (EMA + FUZZY + RTOS DEBUG) | Reset=%s | CPU=%uMHz | BOD=%s | NVS=%s ===\n",
                 namaReset(g_sebabRestart),
                 (unsigned)getCpuFrequencyMhz(),
                 MATIKAN_BROWNOUT_DETECTOR ? "OFF" : "ON",
@@ -1436,7 +1744,7 @@ void setup() {
     Serial.println("[LCD] Belum terdeteksi (auto-retry aktif)");
   }
 
-  delay(1000); // Soft-start sebelum lonjakan arus WiFi
+  delay(1000);
 
   if (!SPIFFS.begin(false)) {
     Serial.println("[SPIFFS] GAGAL mount (tidak diformat agar file web aman).");
@@ -1451,14 +1759,15 @@ void setup() {
   WiFi.setSleep(true);
   WiFi.setTxPower(DAYA_WIFI_TX);
   WiFi.setAutoReconnect(true);
-  WiFi.begin(WIFI_STA_SSID, WIFI_STA_PASS);
 
-  unsigned long mulaiKonek = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - mulaiKonek < 3500) {
-    delay(250);
-  }
-  if (WiFi.status() == WL_CONNECTED) {
-    WiFi.setTxPower(DAYA_WIFI_TX);
+  if (pilihDanKonekWiFi()) {
+    unsigned long mulaiKonek = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - mulaiKonek < 3500) {
+      delay(250);
+    }
+    if (WiFi.status() == WL_CONNECTED) {
+      WiFi.setTxPower(DAYA_WIFI_TX);
+    }
   }
 
   prevBaris0[0] = '\0';
@@ -1486,11 +1795,11 @@ void setup() {
   server.on("/status_kontrol", HTTP_GET, handleStatusKontrol);
   server.begin();
 
-  xTaskCreatePinnedToCore(taskProteksiDanKontrol, "TaskProteksi", 4096, NULL, 3, NULL, 1);
-  xTaskCreatePinnedToCore(taskSensor,             "TaskSensor",   3072, NULL, 2, NULL, 1);
-  xTaskCreatePinnedToCore(taskHMI,                "TaskHMI",      4096, NULL, 1, NULL, 1);
-  xTaskCreatePinnedToCore(taskWebServer,          "TaskWeb",      6144, NULL, 2, NULL, 0);
-  xTaskCreatePinnedToCore(taskWhatsApp,           "TaskWA",       8192, NULL, 1, NULL, 0);
+  xTaskCreatePinnedToCore(taskProteksiDanKontrol, "TaskProteksi", 4096,  NULL, 3, &hTaskProteksi, 1);
+  xTaskCreatePinnedToCore(taskSensor,             "TaskSensor",   3072,  NULL, 2, &hTaskSensor,   1);
+  xTaskCreatePinnedToCore(taskHMI,                "TaskHMI",      4096,  NULL, 1, &hTaskHMI,      1);
+  xTaskCreatePinnedToCore(taskWebServer,          "TaskWeb",      6144,  NULL, 2, &hTaskWeb,      0);
+  xTaskCreatePinnedToCore(taskWhatsApp,           "TaskWA",       10240, NULL, 1, &hTaskWA,       0);
 }
 
 void loop() {

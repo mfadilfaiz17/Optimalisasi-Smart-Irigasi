@@ -1,158 +1,336 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang='id'>
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Remote Dashboard - Irigasi Cerdas (MQTT)</title>
-    <link rel="stylesheet" href="style.css">
-    <style>
-        .mqtt-bar {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            align-items: center;
-            margin-bottom: 16px;
-            padding: 12px 14px;
-            background: #fff;
-            border-radius: 10px;
-            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
-        }
-        .mqtt-bar input {
-            padding: 7px 10px;
-            border: 1px solid #cbd5e1;
-            border-radius: 6px;
-            font-size: 0.9rem;
-            min-width: 140px;
-            flex: 1 1 150px;
-        }
-        .mqtt-bar .btn-mqtt {
-            padding: 8px 14px;
-            border: none;
-            border-radius: 6px;
-            background: #0ea5e9;
-            color: #fff;
-            font-weight: 600;
-            cursor: pointer;
-        }
-        .mqtt-bar .btn-mqtt.putus {
-            background: #64748b;
-        }
-        .badge-mqtt {
-            display: inline-block;
-            padding: 4px 10px;
-            border-radius: 999px;
-            font-size: 0.8rem;
-            font-weight: 600;
-            background: #e2e8f0;
-            color: #334155;
-        }
-        .badge-mqtt.ok { background: #dcfce7; color: #166534; }
-        .badge-mqtt.warn { background: #fef9c3; color: #854d0e; }
-        .badge-mqtt.err { background: #fee2e2; color: #991b1b; }
-    </style>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0'>
+<title>Remote Dashboard & Alur Sistem - Irigasi Cerdas (MQTT)</title>
+<link rel='stylesheet' href='style.css'>
+<link rel='stylesheet' href='alur.css'>
+<style>
+.mqtt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0,0,0,.08);
+}
+.mqtt-bar input {
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  min-width: 140px;
+  flex: 1 1 160px;
+}
+.mqtt-bar .btn-mqtt {
+  min-height: 40px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 6px;
+  background: #0ea5e9;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mqtt-bar .btn-mqtt.putus {
+  background: #64748b;
+}
+.badge-mqtt {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: #e2e8f0;
+  color: #334155;
+  white-space: nowrap;
+}
+.badge-mqtt.ok { background: #dcfce7; color: #166534; }
+.badge-mqtt.warn { background: #fef9c3; color: #854d0e; }
+.badge-mqtt.err { background: #fee2e2; color: #991b1b; }
+.view-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.view-btn {
+  border: 1px solid #dee2e6;
+  background: #f1f3f5;
+  color: #222;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 12px;
+  min-height: 40px;
+  cursor: pointer;
+}
+.view-btn.active { background: #2563eb; border-color: #2563eb; color: #fff; }
+.section-alur { margin-top: 16px; text-align: left; }
+.section-alur h2.section-title { margin: 0 0 10px; font-size: 16px; }
+.topbar-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+body[data-view='dashboard'] [data-section='alur'] { display: none; }
+body[data-view='alur'] [data-section='dashboard'] { display: none; }
+#infoStatus.live { color: #15803d; }
+#infoStatus.sim { color: #1d4ed8; }
+#infoStatus.offline { color: #b91c1c; }
+@media (max-width: 640px) {
+  .topbar { flex-wrap: wrap; }
+  .view-tabs { width: 100%; }
+  .view-btn { flex: 1 1 0; padding: 0 6px; font-size: 12px; }
+}
+</style>
 </head>
-<body class="page-dash">
-    <div class="topbar">
-        <nav class="nav-links">
-            <a href="index.html" class="nav-btn active" aria-current="page">Dashboard Remote</a>
-            <span id="badgeBroker" class="badge-mqtt">Broker: Terputus</span>
-            <span id="badgeAlat" class="badge-mqtt">Alat: -</span>
-        </nav>
-        <button type="button" class="btn-csv" onclick="downloadCSV()" aria-label="Unduh laporan CSV" title="Unduh laporan CSV">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg><span class="txt">CSV</span>
-        </button>
+<body class='page-dash' data-view='all'>
+<div class='topbar'>
+  <div class='view-tabs' role='tablist' aria-label='Tampilan halaman'>
+    <button type='button' class='view-btn active' data-view='all'>Semua</button>
+    <button type='button' class='view-btn' data-view='dashboard'>Dashboard</button>
+    <button type='button' class='view-btn' data-view='alur'>Alur Sistem</button>
+  </div>
+  <div class='topbar-status'>
+    <span id='badgeBroker' class='badge-mqtt'>MQTT: Terputus</span>
+    <span id='badgeAlat' class='badge-mqtt'>Alat: -</span>
+    <button type='button' class='btn-csv' onclick='downloadCSV()' aria-label='Unduh laporan CSV' title='Unduh laporan CSV'>
+      <svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'></path><polyline points='7 10 12 15 17 10'></polyline><line x1='12' y1='15' x2='12' y2='3'></line></svg><span class='txt'>CSV</span>
+    </button>
+  </div>
+</div>
+
+<main class='wrap'>
+  <h1>Monitoring &amp; Alur Irigasi Sawah IoT (MQTT Remote)</h1>
+
+  <form id='formMqtt' class='mqtt-bar' autocomplete='off'>
+    <input type='text' id='mqttHost' value='j28dfe0c.aka.ap-southeast-1.emqxsl.com' placeholder='Host EMQX' required>
+    <input type='text' id='mqttUser' placeholder='Username Browser EMQX' required>
+    <input type='password' id='mqttPass' placeholder='Password' required>
+    <button type='submit' id='btnConnect' class='btn-mqtt'>Hubungkan</button>
+    <button type='button' id='btnDisconnect' class='btn-mqtt putus' hidden>Putus</button>
+  </form>
+
+  <section data-section='dashboard'>
+    <div class='container'>
+      <div class='card'>
+        <h2><svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='#16a34a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z'></path><path d='M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12'></path></svg>Tanah</h2>
+        <div class='nilai'><span id='val_tanah'>0</span> %</div>
+      </div>
+      <div class='card'>
+        <h2><svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='#17a2b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 2.69l5.66a8 8 0 1 1-11.31 0z'></path></svg>Air Sungai</h2>
+        <div class='nilai' id='val_air'>Memuat...</div>
+      </div>
+      <div class='card'>
+        <h2><svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='#ffc107' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2'></polygon></svg>Arus Pompa</h2>
+        <div class='nilai'><span id='val_arus'>0.000</span> A</div>
+      </div>
+      <div class='card'>
+        <h2><svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='#dc3545' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='10'></circle><line x1='12' y1='8' x2='12' y2='12'></line><line x1='12' y1='16' x2='12.01' y2='16'></line></svg>Status Pompa</h2>
+        <div class='nilai' id='val_pompa'>MATI</div>
+      </div>
+      <div class='card'>
+        <h2><svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='#6f42c1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='22 12 18 12 15 21 9 3 6 12 2 12'></polyline></svg>Diagnosis Sistem</h2>
+        <div class='nilai' id='val_diagnosis'>STANDBY</div>
+      </div>
     </div>
 
-    <main class="wrap">
-        <h1>Monitoring Irigasi Sawah IoT (MQTT Remote)</h1>
+    <section class='panel kontrol' aria-labelledby='kontrolJudul'>
+      <div class='kontrol-head'>
+        <h3 id='kontrolJudul'>Kontrol Sistem</h3>
+        <span id='kontrolStatus'>Offline</span>
+      </div>
 
-        <form id="formMqtt" class="mqtt-bar" autocomplete="off">
-            <input type="text" id="mqttHost" value="j28dfe0c.aka.ap-southeast-1.emqxsl.com" placeholder="Host EMQX" required>
-            <input type="text" id="mqttUser" placeholder="Username Browser EMQX" required>
-            <input type="password" id="mqttPass" placeholder="Password" required>
-            <button type="submit" id="btnConnect" class="btn-mqtt">Hubungkan</button>
-            <button type="button" id="btnDisconnect" class="btn-mqtt putus" hidden>Putus</button>
-        </form>
+      <div class='aksi-baris mode-pilih' role='group' aria-label='Pilih mode'>
+        <button type='button' class='btn-aksi btn-mode aktif' id='btnModeOtomatis' data-aksi='mode' data-nilai='otomatis'>Otomatis</button>
+        <button type='button' class='btn-aksi btn-mode' id='btnModeManual' data-aksi='mode' data-nilai='manual'>Manual</button>
+      </div>
 
-        <div class="container">
-            <div class="card">
-                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path></svg>Tanah</h2>
-                <div class="nilai"><span id="val_tanah">0</span> %</div>
-            </div>
-            <div class="card">
-                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#17a2b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.69l5.66a8 8 0 1 1-11.31 0z"></path></svg>Air Sungai</h2>
-                <div class="nilai" id="val_air">Memuat...</div>
-            </div>
-            <div class="card">
-                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffc107" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>Arus Pompa</h2>
-                <div class="nilai"><span id="val_arus">0.000</span> A</div>
-            </div>
-            <div class="card">
-                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#dc3545" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>Status Pompa</h2>
-                <div class="nilai" id="val_pompa">MATI</div>
-            </div>
-            <div class="card">
-                <h2><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6f42c1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>Diagnosis Sistem</h2>
-                <div class="nilai" id="val_diagnosis">STANDBY</div>
-            </div>
+      <div class='kontrol-grup' id='grupSiram' hidden>
+        <div class='aksi-baris' role='group' aria-label='Siram manual'>
+          <button type='button' class='btn-aksi' id='btnSiram1' data-aksi='siram' data-menit='1'>Siram 1 mnt</button>
+          <button type='button' class='btn-aksi' id='btnSiram3' data-aksi='siram' data-menit='3'>Siram 3 mnt</button>
+          <button type='button' class='btn-aksi' id='btnSiram5' data-aksi='siram' data-menit='5'>Siram 5 mnt</button>
+          <button type='button' class='btn-aksi btn-stop' id='btnStop' data-aksi='stop' hidden>Stop</button>
         </div>
+        <small id='infoSiram'></small>
+      </div>
 
-        <section class="panel kontrol" aria-labelledby="kontrolJudul">
-            <div class="kontrol-head">
-                <h3 id="kontrolJudul">Kontrol Sistem</h3>
-                <span id="kontrolStatus">Offline</span>
-            </div>
+      <div class='kontrol-grup' id='grupReset' hidden>
+        <button type='button' class='btn-aksi menonjol' id='btnReset' data-aksi='reset'>Reset Kunci</button>
+        <small id='infoReset'></small>
+      </div>
+    </section>
+  </section>
 
-            <div class="aksi-baris mode-pilih" role="group" aria-label="Pilih mode">
-                <button type="button" class="btn-aksi btn-mode aktif" id="btnModeOtomatis" data-aksi="mode" data-nilai="otomatis">Otomatis</button>
-                <button type="button" class="btn-aksi btn-mode" id="btnModeManual" data-aksi="mode" data-nilai="manual">Manual</button>
-            </div>
+  <section class='panel section-alur' data-section='alur' aria-labelledby='judulAlur'>
+    <h2 id='judulAlur' class='section-title'>Alur Sistem Irigasi IoT</h2>
+    <div class='panel toolbar'>
+      <div class='mode-group' id='modeGroup'>
+        <button type='button' class='mode-btn active' data-mode='LIVE'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M9.348 14.652a3.75 3.75 0 0 1 0-5.304m5.304 0a3.75 3.75 0 0 1 0 5.304m-7.425 2.121a6.75 6.75 0 0 1 0-9.546m9.546 0a6.75 6.75 0 0 1 0 9.546M5.106 18.894c-3.808-3.807-3.808-9.98 0-13.788m13.788 0c3.808 3.807 3.808 9.98 0 13.788M12 12h.008v.008H12V12Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"/></svg>Live</button>
+        <button type='button' class='mode-btn' data-mode='STANDBY'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M14.25 9v6m-4.5 0V9M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>Standby</button>
+        <button type='button' class='mode-btn' data-mode='NORMAL'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.91 11.672a.375.375 0 0 1 0 .656l-5.603 3.113a.375.375 0 0 1-.557-.328V8.887c0-.286.307-.466.557-.327l5.603 3.112Z"/></svg>Normal</button>
+        <button type='button' class='mode-btn' data-mode='DRY_RUN_AIR'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15a4.5 4.5 0 0 0 4.5 4.5H18a3.75 3.75 0 0 0 1.332-7.257 3 3 0 0 0-3.758-3.848 5.25 5.25 0 0 0-10.233 2.33A4.502 4.502 0 0 0 2.25 15Z"/></svg>Air Habis</button>
+        <button type='button' class='mode-btn' data-mode='OVERCURRENT'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg>Overcurrent</button>
+        <button type='button' class='mode-btn' data-mode='DRY_RUN'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z"/></svg>Dry Run</button>
+        <button type='button' class='mode-btn' data-mode='DRY_RUN_TUNGGU'><svg class='icon' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.5' aria-hidden='true'><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>Tunggu Dry</button>
+      </div>
+      <span id='uptimeText' class='uptime'>0 ms</span>
+    </div>
 
-            <div class="kontrol-grup" id="grupSiram" hidden>
-                <div class="aksi-baris" role="group" aria-label="Siram manual">
-                    <button type="button" class="btn-aksi" id="btnSiram1" data-aksi="siram" data-menit="1">Siram 1 mnt</button>
-                    <button type="button" class="btn-aksi" id="btnSiram3" data-aksi="siram" data-menit="3">Siram 3 mnt</button>
-                    <button type="button" class="btn-aksi" id="btnSiram5" data-aksi="siram" data-menit="5">Siram 5 mnt</button>
-                    <button type="button" class="btn-aksi btn-stop" id="btnStop" data-aksi="stop" hidden>Stop</button>
-                </div>
-                <small id="infoSiram"></small>
-            </div>
+    <div class='scene-wrap'>
+      <svg id='scene' class='soil-ok led-yellow paused' viewBox='0 0 1000 560' role='group' aria-label='Animasi sawah dan sistem irigasi IoT'>
+        <rect class='sky' width='1000' height='300' fill='#bfe3fb'/>
+        <g class='sun'><circle cx='90' cy='75' r='36' fill='#ffd54a'/></g>
+        <g class='cloud c1' fill='#fff'><ellipse cx='230' cy='70' rx='48' ry='18'/><ellipse cx='260' cy='58' rx='30' ry='20'/></g>
+        <g class='cloud c2' fill='#fff' opacity='.85'><ellipse cx='700' cy='55' rx='52' ry='16'/><ellipse cx='675' cy='45' rx='28' ry='18'/></g>
+        <g class='birds' fill='none' stroke='#345' stroke-width='2'><path d='M350 105q8-9 16 0q8-9 16 0'/><path d='M392 85q6-7 12 0q6-7 12 0'/></g>
+        <path d='M0 270L150 140L290 250L430 130L600 260L780 150L1000 265V300H0Z' fill='#7fa9b8'/>
+        <path d='M0 270Q200 215 420 262T1000 245V310H0Z' fill='#5f9e6a'/>
+        <rect y='270' width='1000' height='290' fill='#79b356'/>
 
-            <div class="kontrol-grup" id="grupReset" hidden>
-                <button type="button" class="btn-aksi menonjol" id="btnReset" data-aksi="reset">Reset Kunci</button>
-                <small id="infoReset"></small>
-            </div>
-        </section>
+        <g class='hot' data-info='field' tabindex='0' role='button' aria-label='Petak sawah'>
+          <path class='soil' d='M330 310H985V545H300Z'/>
+          <path class='puddle' d='M345 325H972V532H320Z' fill='#6cc3e8'/>
+          <g class='cracks' fill='none' stroke='#8a6035' stroke-width='2'><path d='M380 520l30-18 12 14 28-9M700 525l24-16 30 10M860 355l22 14 25-8M440 350l18 12 26-6'/></g>
+          <g id='rice'></g>
+        </g>
 
-        <dialog id="dlgKontrol" class="dlg">
-            <form method="dialog" id="formKontrol">
-                <h3 id="dlgJudul">Konfirmasi</h3>
-                <p id="dlgIsi"></p>
-                <label for="pinKontrol">PIN</label>
-                <input type="password" id="pinKontrol" inputmode="numeric" maxlength="8" autocomplete="off">
-                <p id="dlgPesan" class="dlg-pesan" role="alert"></p>
-                <div class="dlg-aksi">
-                    <button type="button" id="dlgBatal">Batal</button>
-                    <button type="submit" id="dlgOk" class="ok">Lanjut</button>
-                </div>
-            </form>
-        </dialog>
+        <g class='hot' data-info='river' tabindex='0' role='button' aria-label='Sungai dan pelampung air'>
+          <path d='M0 280H205Q250 390 215 470T250 560H0Z' fill='#a58a60'/>
+          <g class='river-water'>
+            <path d='M0 295H190Q232 390 198 470T230 560H0Z' fill='#3aa0d8'/>
+            <g class='waves' fill='none' stroke='#d5f1ff' stroke-width='3' stroke-linecap='round'><path d='M25 340q15-8 30 0t30 0M85 410q15-8 30 0t30 0M20 485q15-8 30 0t30 0M95 530q15-8 30 0t30 0'/></g>
+          </g>
+          <g class='rocks' fill='#77706a'><ellipse cx='60' cy='430' rx='24' ry='13'/><ellipse cx='135' cy='505' rx='30' ry='15'/><ellipse cx='110' cy='360' rx='18' ry='10'/></g>
+          <g class='float'><g class='bob'><line x1='160' y1='352' x2='160' y2='388' stroke='#333' stroke-width='3'/><circle cx='160' cy='392' r='13' fill='#ff7a30' stroke='#fff' stroke-width='3'/></g></g>
+          <text x='20' y='315' class='lbl'>SUNGAI</text>
+        </g>
 
-        <div class="panel table-container">
-            <div class="table-head">
-                <h3>Riwayat Pemantauan Terbaru</h3>
-                <span id="logCount">0 data terekam</span>
-            </div>
-            <table id="logTable">
-                <thead>
-                    <tr><th>Waktu</th><th>Uptime (ms)</th><th>Kelembapan</th><th>Air Sungai</th><th>Arus</th><th>Pompa</th><th>Diagnosis</th></tr>
-                </thead>
-                <tbody id="logBody"></tbody>
-            </table>
-        </div>
-    </main>
+        <path class='pipe' d='M130 460L270 425'/>
+        <path class='flow' d='M130 460L270 425'/>
+        <path class='pipe' d='M290 400V300H870M470 300V355M780 300V355'/>
+        <path class='flow' d='M290 400V300H870M470 300V355M780 300V355'/>
+        <g class='spray' fill='none' stroke='#2f9fe0' stroke-width='4' stroke-linecap='round'><path d='M470 356q-30 5-42 48M470 356v55M470 356q30 5 42 48M780 356q-30 5-42 48M780 356v55M780 356q30 5 42 48'/></g>
 
-    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-    <script src="script.js"></script>
+        <g class='hot' data-info='pump' tabindex='0' role='button' aria-label='Pompa air'>
+          <rect x='238' y='458' width='108' height='14' rx='4' fill='#6b6f73'/>
+          <rect x='250' y='398' width='84' height='60' rx='12' class='pump-body'/>
+          <circle cx='290' cy='428' r='20' fill='#e9eef2'/>
+          <g class='impeller' stroke='#234' stroke-width='5' stroke-linecap='round'><path d='M290 412V444M274 428H306'/></g>
+          <g class='bubbles' fill='#fff' stroke='#2f9fe0'><circle cx='262' cy='388' r='6'/><circle cx='282' cy='376' r='4'/><circle cx='305' cy='386' r='5'/></g>
+          <g class='spark'><circle cx='338' cy='386' r='19' fill='#fef3c7'/><svg x='324' y='372' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke='#b91c1c' stroke-width='2'><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75Z"/></svg></g>
+          <g class='lock'><circle cx='240' cy='397' r='19' fill='#fff'/><svg x='226' y='383' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke='#b91c1c' stroke-width='2'><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z"/></svg></g>
+          <text x='292' y='494' class='lbl' text-anchor='middle'>POMPA</text>
+        </g>
+
+        <g class='scarecrow'><path d='M900 450V370M870 392H930' stroke='#6b4a2b' stroke-width='6'/><path d='M880 388h40l-8 38h-24Z' fill='#c8553d'/><circle cx='900' cy='368' r='13' fill='#f2d09b'/><path d='M878 362h44l-22-22Z' fill='#b58a3c'/></g>
+        <g class='farmer'><path d='M384 478l-8 30M398 478l8 30' stroke='#333' stroke-width='6'/><rect x='378' y='444' width='26' height='38' rx='9' fill='#2d6cdf'/><circle cx='391' cy='432' r='11' fill='#e8b98a'/><path d='M367 429h48l-24-20Z' fill='#d9ae52'/><path class='hoe' d='M402 458l30 38h12' fill='none' stroke='#6b4a2b' stroke-width='5'/></g>
+
+        <path class='signal-wire' d='M545 470Q600 495 620 440V330'/>
+        <g class='hot' data-info='sensor' tabindex='0' role='button' aria-label='Sensor kelembapan tanah'>
+          <path d='M537 480v38M553 480v38' stroke='#c9a227' stroke-width='5'/>
+          <rect x='530' y='455' width='30' height='28' rx='5' fill='#1f2937'/>
+          <circle class='ping' cx='545' cy='469' r='5' fill='#4ade80'/>
+          <rect x='496' y='522' width='100' height='22' rx='6' fill='#fff'/>
+          <text x='546' y='538' class='lbl dark' text-anchor='middle'>SENSOR</text>
+        </g>
+
+        <ellipse cx='625' cy='482' rx='40' ry='10' fill='#6b6f73'/>
+        <rect x='617' y='135' width='16' height='345' fill='#8d949c'/>
+        <g class='hot' data-info='power' tabindex='0' role='button' aria-label='Stop kontak rumah dan adaptor 12 volt'>
+          <rect x='808' y='213' width='164' height='76' fill='#f3e2c7' stroke='#8a6a45' stroke-width='3'/>
+          <path d='M796 216L890 178L984 216Z' fill='#b4533c'/>
+          <text x='890' y='229' class='lbl dark' text-anchor='middle'>LISTRIK RUMAH</text>
+          <rect x='818' y='237' width='32' height='32' rx='5' fill='#fff' stroke='#374151' stroke-width='2'/>
+          <circle cx='828' cy='253' r='3' fill='#111827'/><circle cx='840' cy='253' r='3' fill='#111827'/>
+          <path d='M834 253C850 282 862 253 876 253' fill='none' stroke='#111827' stroke-width='4'/>
+          <rect x='876' y='239' width='88' height='28' rx='5' fill='#111827'/>
+          <text x='920' y='257' class='chip' text-anchor='middle'>ADAPTOR 12V</text>
+        </g>
+        <path class='cable' d='M920 267V282H700'/>
+        <path class='power-flow' d='M920 267V282H700'/>
+        <path class='cable' d='M550 285H430Q390 290 334 410'/>
+        <path class='power-flow pump-power' d='M550 285H430Q390 290 334 410'/>
+        <circle cx='625' cy='135' r='9' fill='#4b5563'/>
+        <g class='wifi'><svg x='706' y='165' width='48' height='48' viewBox='0 0 24 24' fill='none' stroke='#1d4ed8' stroke-width='2'><path stroke-linecap="round" stroke-linejoin="round" d="M8.288 15.038a5.25 5.25 0 0 1 7.424 0M5.106 11.856c3.807-3.808 9.98-3.808 13.788 0M1.924 8.674c5.565-5.565 14.587-5.565 20.152 0M12.53 18.22l-.53.53-.53-.53a.75.75 0 0 1 1.06 0Z"/></svg></g>
+        <g class='hot' data-info='box' tabindex='0' role='button' aria-label='Box sistem IoT di tiang tengah sawah'>
+          <rect x='550' y='145' width='150' height='155' rx='12' fill='#e5e7eb' stroke='#4b5563' stroke-width='4'/>
+          <rect x='550' y='145' width='150' height='28' rx='10' fill='#374151'/>
+          <text x='612' y='164' class='lbl' text-anchor='middle'>BOX IoT</text>
+          <circle id='boxLed' cx='682' cy='159' r='7'/>
+          <rect x='560' y='182' width='130' height='46' rx='4' fill='#14532d'/>
+          <text id='lcd1' x='567' y='201' class='lcd'>SISTEM IRIGASI</text>
+          <text id='lcd2' x='567' y='219' class='lcd'>Menunggu...</text>
+          <rect x='560' y='237' width='62' height='24' rx='3' fill='#111827'/>
+          <text x='591' y='253' class='chip' text-anchor='middle'>ESP32</text>
+          <rect class='relay' x='628' y='237' width='62' height='24' rx='3'/>
+          <text x='659' y='253' class='chip' text-anchor='middle'>RELAY</text>
+          <rect x='560' y='267' width='130' height='24' rx='3' fill='#6d28d9'/>
+          <text x='625' y='283' class='chip' text-anchor='middle'>INA219</text>
+        </g>
+
+        <g class='hot' data-info='phone' tabindex='0' role='button' aria-label='Notifikasi WhatsApp'>
+          <rect x='835' y='20' width='148' height='150' rx='16' fill='#1f2937'/>
+          <rect x='843' y='34' width='132' height='122' rx='7' fill='#ece5dd'/>
+          <svg x='852' y='40' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='#111827' stroke-width='2'><path stroke-linecap="round" stroke-linejoin="round" d="M8.625 9.75a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H8.25m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0H12m4.125 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Zm0 0h-.375m-13.5 3.01c0 1.6 1.123 2.994 2.707 3.227 1.087.16 2.185.283 3.293.369V21l4.184-4.183a1.14 1.14 0 0 1 .778-.332 48.294 48.294 0 0 0 5.83-.498c1.585-.233 2.708-1.626 2.708-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z"/></svg><text x='917' y='54' class='lbl dark' text-anchor='middle'>WhatsApp</text>
+          <g class='bubble'><rect x='849' y='66' width='120' height='62' rx='8' fill='#dcf8c6'/><text x='855' y='86' class='msg'>[SMART IRIGASI]</text><text id='waText1' x='855' y='103' class='msg'>--</text></g>
+        </g>
+      </svg>
+    </div>
+    <p class='hint'>Klik komponen pada gambar untuk melihat fungsinya. Di layar kecil, geser gambar ke samping.</p>
+
+    <section id='infoPanel' class='panel info' aria-live='polite'>
+      <h2 id='infoTitle'>Box Sistem IoT</h2>
+      <p id='infoDesc'></p>
+      <h3 id='infoStatus'>Menunggu data</h3>
+      <dl id='infoRows'></dl>
+    </section>
+  </section>
+
+  <section data-section='dashboard'>
+    <div class='panel table-container'>
+      <div class='table-head'>
+        <h3>Riwayat Pemantauan Terbaru</h3>
+        <span id='logCount'>0 data terekam</span>
+      </div>
+      <table id='logTable'>
+        <thead>
+          <tr><th>Waktu</th><th>Uptime (ms)</th><th>Kelembapan</th><th>Air Sungai</th><th>Arus</th><th>Pompa</th><th>Diagnosis</th></tr>
+        </thead>
+        <tbody id='logBody'></tbody>
+      </table>
+    </div>
+  </section>
+
+  <dialog id='dlgKontrol' class='dlg'>
+    <form method='dialog' id='formKontrol'>
+      <h3 id='dlgJudul'>Konfirmasi</h3>
+      <p id='dlgIsi'></p>
+      <label for='pinKontrol'>PIN</label>
+      <input type='password' id='pinKontrol' inputmode='numeric' maxlength='8' autocomplete='off'>
+      <p id='dlgPesan' class='dlg-pesan' role='alert'></p>
+      <div class='dlg-aksi'>
+        <button type='button' id='dlgBatal'>Batal</button>
+        <button type='submit' id='dlgOk' class='ok'>Lanjut</button>
+      </div>
+    </form>
+  </dialog>
+</main>
+
+<script src='https://unpkg.com/mqtt/dist/mqtt.min.js'></script>
+<script src='mqtt_session.js'></script>
+<script src='script.js'></script>
+<script src='alur.js'></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const tabs = document.querySelectorAll('.view-btn');
+  tabs.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const view = btn.dataset.view;
+      document.body.dataset.view = view;
+      tabs.forEach(b => b.classList.toggle('active', b === btn));
+    });
+  });
+});
+</script>
 </body>
 </html>

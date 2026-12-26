@@ -41,12 +41,9 @@ function segarkanTampilanKontrol() {
 
     const label = document.getElementById('kontrolStatus');
     if (label) {
-        if (!mqttConnected) {
-            label.textContent = 'MQTT Terputus';
-            label.className = 'danger';
-        } else if (!alatOnline) {
-            label.textContent = 'Alat Offline';
-            label.className = 'danger';
+        if (!siapKontrol) {
+            label.textContent = 'Nonaktif';
+            label.className = '';
         } else {
             let status = isManual ? 'Manual' : 'Otomatis';
             let kelas = '';
@@ -79,8 +76,7 @@ function segarkanTampilanKontrol() {
     if (grupSiram) {
         grupSiram.hidden = !isManual;
         let alasan = '';
-        if (!mqttConnected) alasan = 'Hubungkan MQTT terlebih dahulu';
-        else if (!alatOnline) alasan = 'Alat sedang offline';
+        if (!siapKontrol) alasan = 'Menunggu koneksi alat';
         else if (terkunci) alasan = 'Pompa terkunci, gunakan Reset';
         else if (!dataTerakhir.airAda) alasan = 'Air kosong';
         else if (dataTerakhir.tanah > 60) alasan = 'Tanah sudah di atas 60%';

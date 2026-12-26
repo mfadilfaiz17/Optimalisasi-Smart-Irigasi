@@ -54,7 +54,7 @@
   let terakhir = null;
   let liveTerakhir = null;
   let koneksiKelas = 'offline';
-  let koneksiLabel = 'Menunggu MQTT';
+  let koneksiLabel = 'Menunggu data';
   let halamanLCD = 0;
   let isiPanel = '';
 
@@ -121,7 +121,7 @@
     if (!lcd1 || !lcd2) return;
     if (!terakhir) {
       lcd1.textContent = 'SISTEM IRIGASI';
-      lcd2.textContent = mode === 'LIVE' ? 'Menunggu MQTT' : 'Siap simulasi';
+      lcd2.textContent = mode === 'LIVE' ? 'Menunggu data...' : 'Siap simulasi';
       return;
     }
     const d = terakhir;
@@ -168,9 +168,9 @@
     const waText = $('waText1');
     if (waText) waText.textContent = d.diagnosis;
     const uptimeEl = $('uptimeText');
-    if (uptimeEl) uptimeEl.textContent = (isSimulasi ? 'Simulasi â€¢ ' : '') + d.uptime + ' ms';
+    if (uptimeEl) uptimeEl.textContent = (isSimulasi ? 'Simulasi | ' : '') + d.uptime + ' ms';
     const panel = $('infoPanel');
-    if (panel) panel.dataset.warna = bahaya ? 'danger' : nyala ? 'ok' : cukup ? 'full' : tunggu ? '' : '';
+    if (panel) panel.dataset.warna = bahaya ? 'danger' : nyala ? 'ok' : cukup ? 'full' : '';
 
     renderLCD();
     tampilkanInfo();
@@ -195,17 +195,17 @@
 
     if (!snapshot || !snapshot.connected) {
       terakhir = liveTerakhir ? normalisasiData(liveTerakhir) : null;
-      setOfflineScene('Offline â€” hubungkan di tab MQTT atau pilih mode simulasi');
+      setOfflineScene('Menunggu data (atau pilih mode simulasi)');
       return;
     }
     if (!snapshot.deviceOnline) {
       terakhir = liveTerakhir ? normalisasiData(liveTerakhir) : null;
-      setOfflineScene('Alat ESP32 offline (menunggu status online)');
+      setOfflineScene('Menunggu data dari alat...');
       return;
     }
     if (!liveTerakhir) {
       terakhir = null;
-      setOfflineScene('Terhubung, menunggu data sensor...');
+      setOfflineScene('Menunggu data sensor...');
       return;
     }
 

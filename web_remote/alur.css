@@ -10,13 +10,16 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  min-width: 0;
 }
 .mode-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 6px 12px;
   border: 1px solid #cbd5e1;
   background: #f8fafc;
   color: #1e293b;
@@ -44,6 +47,7 @@
 .scene-wrap {
   width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-radius: 10px;
   border: 1px solid #e2e8f0;
   background: #e0f2fe;
@@ -51,7 +55,7 @@
 #scene {
   display: block;
   width: 100%;
-  min-width: 680px;
+  min-width: 0;
   height: auto;
 }
 .hot {
@@ -148,6 +152,8 @@
 .hint {
   margin: 8px 0 12px;
   font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
   color: #64748b;
 }
 .info h2 {
@@ -184,4 +190,93 @@
   font-size: 13px;
   font-weight: 700;
   color: #0f172a;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 641px) and (max-width: 900px) {
+  .mode-btn {
+    min-height: 40px;
+    padding: 6px 10px;
+  }
+}
+
+@media (max-width: 640px) {
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+  }
+  .mode-group {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+  }
+  .mode-btn {
+    min-height: 40px;
+    padding: 4px 6px;
+    font-size: 11px;
+    gap: 4px;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .mode-btn .icon {
+    width: 16px;
+    height: 16px;
+  }
+  .uptime {
+    font-size: 11px;
+    text-align: right;
+  }
+  #scene {
+    width: 720px;
+    min-width: 720px;
+    max-width: none;
+  }
+  .hint {
+    margin: 6px 0 10px;
+    font-size: 11px;
+  }
+  .info {
+    padding: 10px 12px;
+  }
+  .info h2 {
+    font-size: 14px;
+  }
+  .info p {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .info h3 {
+    font-size: 13px;
+  }
+  .info dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .info dl div {
+    padding: 7px 8px;
+  }
+  .info dd {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .mode-btn {
+    min-height: 36px;
+    padding: 4px 3px;
+    font-size: 10px;
+    gap: 3px;
+    overflow-wrap: anywhere;
+  }
+  .mode-btn .icon {
+    width: 14px;
+    height: 14px;
+  }
+  .info dl {
+    grid-template-columns: 1fr;
+  }
 }

@@ -77,9 +77,6 @@
       if (infoEl) infoEl.textContent = 'Status: Gagal terhubung' + (state.brokerError ? ' (' + state.brokerError + ')' : '') + '. Periksa Host, Username, atau Password.';
     } else if (connected) {
       setBadge(brokerEl, 'MQTT: Terhubung', 'ok');
-      if (infoEl) {
-        infoEl.textContent = 'Status: Terhubung ke ' + state.config.host + ' | Alat ESP32: ' + (state.deviceOnline ? 'Online' : 'Offline (menunggu availability)') + '.';
-      }
     } else {
       setBadge(brokerEl, 'MQTT: Terputus', '');
       if (infoEl) infoEl.textContent = 'Status: Belum terhubung ke broker.';

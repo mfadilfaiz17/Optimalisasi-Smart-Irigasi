@@ -1,4 +1,4 @@
-// Sesi MQTT bersama untuk Dashboard Remote & Alur Sistem (Netlify / Browser)
+// Sesi MQTT bersama untuk Dashboard, Alur Sistem, dan Tab MQTT (Netlify / Browser)
 (() => {
   const TOPIC_STATUS = 'irigasi/esp32-01/status';
   const TOPIC_ONLINE = 'irigasi/esp32-01/availability';
@@ -8,9 +8,9 @@
 
   const listeners = new Set();
   let client = null;
+  let redirectAfterConnect = false;
   let state = {
     brokerStatus: 'disconnected', // disconnected | connecting | connected | reconnecting | error
-    brokerText: 'MQTT: Terputus',
     brokerError: '',
     deviceOnline: false,
     lastStatus: null,
@@ -19,13 +19,17 @@
     config: { host: 'j28dfe0c.aka.ap-southeast-1.emqxsl.com', user: '', pass: '' }
   };
 
+  function isConnected() {
+    return Boolean(client && client.connected && state.brokerStatus === 'connected');
+  }
+
   function loadSavedConfig() {
     try {
       const raw = sessionStorage.getItem(STORAGE_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
-        state.config.host = parsed.host || '';
+        if (parsed.host) state.config.host = parsed.host;
         state.config.user = parsed.user || '';
         state.config.pass = parsed.pass || '';
       }
@@ -39,11 +43,12 @@
     } catch (_) {}
   }
 
+  function getSnapshot() {
+    return { ...state, connected: isConnected() };
+  }
+
   function emit() {
-    const snapshot = {
-      ...state,
-      connected: Boolean(client && client.connected && state.brokerStatus === 'connected')
-    };
+    const snapshot = getSnapshot();
     listeners.forEach(fn => {
       try { fn(snapshot); } catch (_) {}
     });
@@ -55,24 +60,32 @@
     el.className = 'badge-mqtt' + (cls ? ' ' + cls : '');
   }
 
-  function renderTopbarBadges() {
+  function renderUI() {
     const brokerEl = document.getElementById('badgeBroker');
     const deviceEl = document.getElementById('badgeAlat');
-    const isConn = Boolean(client && client.connected && state.brokerStatus === 'connected');
+    const infoEl = document.getElementById('mqttConnInfo');
+    const connected = isConnected();
 
     if (state.brokerStatus === 'connecting') {
-      setBadge(brokerEl, 'MQTT: Menghubungkan...', 'warn');
+      setBadge(brokerEl, 'MQTT: Menghubungkan', 'warn');
+      if (infoEl) infoEl.textContent = 'Status: Menghubungkan ke wss://' + state.config.host + ':8084/mqtt ...';
     } else if (state.brokerStatus === 'reconnecting') {
-      setBadge(brokerEl, 'MQTT: Menyambung ulang...', 'warn');
+      setBadge(brokerEl, 'MQTT: Menyambung...', 'warn');
+      if (infoEl) infoEl.textContent = 'Status: Koneksi terputus, mencoba menyambung ulang ke broker...';
     } else if (state.brokerStatus === 'error') {
-      setBadge(brokerEl, 'MQTT: Gagal' + (state.brokerError ? ' (' + state.brokerError + ')' : ''), 'err');
-    } else if (isConn) {
+      setBadge(brokerEl, 'MQTT: Gagal', 'err');
+      if (infoEl) infoEl.textContent = 'Status: Gagal terhubung' + (state.brokerError ? ' (' + state.brokerError + ')' : '') + '. Periksa Host, Username, atau Password.';
+    } else if (connected) {
       setBadge(brokerEl, 'MQTT: Terhubung', 'ok');
+      if (infoEl) {
+        infoEl.textContent = 'Status: Terhubung ke ' + state.config.host + ' | Alat ESP32: ' + (state.deviceOnline ? 'Online' : 'Offline (menunggu availability)') + '.';
+      }
     } else {
       setBadge(brokerEl, 'MQTT: Terputus', '');
+      if (infoEl) infoEl.textContent = 'Status: Belum terhubung ke broker.';
     }
 
-    if (!isConn) {
+    if (!connected) {
       setBadge(deviceEl, 'Alat: -', '');
     } else if (state.deviceOnline) {
       setBadge(deviceEl, 'Alat: Online', 'ok');
@@ -83,49 +96,57 @@
     const btnConnect = document.getElementById('btnConnect');
     const btnDisconnect = document.getElementById('btnDisconnect');
     if (btnConnect && btnDisconnect) {
-      const active = state.brokerStatus === 'connecting' || state.brokerStatus === 'reconnecting' || isConn;
-      btnConnect.hidden = active;
-      btnDisconnect.hidden = !active;
+      const sedangAktif = state.brokerStatus === 'connecting' || state.brokerStatus === 'reconnecting' || connected;
+      btnConnect.hidden = connected;
+      btnConnect.textContent = state.brokerStatus === 'error' ? 'Coba Lagi' : 'Hubungkan';
+      btnDisconnect.hidden = !sedangAktif && state.brokerStatus !== 'error';
+      if (state.brokerStatus === 'connecting' || state.brokerStatus === 'reconnecting') {
+        btnConnect.hidden = true;
+      }
     }
   }
 
   function disconnect() {
-    if (client) {
-      try { client.end(true); } catch (_) {}
-      client = null;
+    redirectAfterConnect = false;
+    const oldClient = client;
+    client = null;
+    if (oldClient) {
+      try { oldClient.end(true); } catch (_) {}
     }
     state.brokerStatus = 'disconnected';
     state.brokerError = '';
     state.deviceOnline = false;
-    renderTopbarBadges();
+    renderUI();
     emit();
   }
 
-  function connect(cfg) {
+  function connect(cfg, options) {
     const host = (cfg?.host || '').trim();
     const user = (cfg?.user || '').trim();
     const pass = cfg?.pass || '';
     if (!host || !user || !pass) return false;
+
     if (typeof window.mqtt === 'undefined') {
       state.brokerStatus = 'error';
-      state.brokerError = 'library gagal dimuat';
-      renderTopbarBadges();
+      state.brokerError = 'library MQTT gagal dimuat';
+      renderUI();
       emit();
       return false;
     }
 
     saveConfig({ host, user, pass });
     disconnect();
+    redirectAfterConnect = Boolean(options && options.redirectOnConnect);
 
     const url = 'wss://' + host + ':8084/mqtt';
     const clientId = 'web-irigasi-' + Math.random().toString(16).slice(2, 10);
 
     state.brokerStatus = 'connecting';
     state.brokerError = '';
-    renderTopbarBadges();
+    renderUI();
     emit();
 
-    client = window.mqtt.connect(url, {
+    const currentClient = window.mqtt.connect(url, {
       clientId,
       username: user,
       password: pass,
@@ -133,54 +154,67 @@
       connectTimeout: 8000,
       reconnectPeriod: 5000
     });
+    client = currentClient;
 
-    client.on('connect', () => {
+    currentClient.on('connect', () => {
+      if (client !== currentClient) return;
       state.brokerStatus = 'connected';
       state.brokerError = '';
-      renderTopbarBadges();
-      client.subscribe([TOPIC_ONLINE, TOPIC_STATUS, TOPIC_ACK]);
+      renderUI();
+      currentClient.subscribe([TOPIC_ONLINE, TOPIC_STATUS, TOPIC_ACK]);
       emit();
+      if (redirectAfterConnect) {
+        redirectAfterConnect = false;
+        if (document.body.dataset.view === 'mqtt' && typeof window.setActiveView === 'function') {
+          window.setActiveView('dashboard');
+        }
+      }
     });
 
-    client.on('reconnect', () => {
+    currentClient.on('reconnect', () => {
+      if (client !== currentClient) return;
       state.brokerStatus = 'reconnecting';
-      renderTopbarBadges();
+      state.deviceOnline = false;
+      renderUI();
       emit();
     });
 
-    client.on('error', (err) => {
+    currentClient.on('error', (err) => {
+      if (client !== currentClient) return;
+      redirectAfterConnect = false;
       state.brokerStatus = 'error';
-      state.brokerError = (err && err.message) ? err.message : 'auth';
-      renderTopbarBadges();
+      state.brokerError = (err && err.message) ? err.message : 'autentikasi ditolak';
+      state.deviceOnline = false;
+      renderUI();
       emit();
     });
 
-    client.on('close', () => {
+    currentClient.on('close', () => {
+      if (client !== currentClient) return;
       if (state.brokerStatus === 'connected') {
         state.brokerStatus = 'disconnected';
       }
       state.deviceOnline = false;
-      renderTopbarBadges();
+      renderUI();
       emit();
     });
 
-    client.on('message', (topic, message) => {
+    currentClient.on('message', (topic, message) => {
+      if (client !== currentClient) return;
       const text = message.toString();
       state.lastMessageAt = Date.now();
       if (topic === TOPIC_ONLINE) {
         state.deviceOnline = text.trim().toLowerCase() === 'online';
-        renderTopbarBadges();
+        renderUI();
         emit();
       } else if (topic === TOPIC_STATUS) {
         try {
-          const parsed = JSON.parse(text);
-          state.lastStatus = parsed;
+          state.lastStatus = JSON.parse(text);
           emit();
         } catch (_) {}
       } else if (topic === TOPIC_ACK) {
         try {
-          const ack = JSON.parse(text);
-          state.lastAck = ack;
+          state.lastAck = JSON.parse(text);
           emit();
         } catch (_) {}
       }
@@ -190,7 +224,7 @@
   }
 
   function publishCmd(payload) {
-    if (!client || !client.connected) return false;
+    if (!isConnected()) return false;
     client.publish(TOPIC_CMD, JSON.stringify(payload), { qos: 1, retain: false });
     return true;
   }
@@ -214,13 +248,13 @@
           host: hostInput ? hostInput.value : state.config.host,
           user: userInput ? userInput.value : state.config.user,
           pass: passInput ? passInput.value : state.config.pass
-        });
+        }, { redirectOnConnect: true });
       });
     }
     if (btnDisconnect) {
       btnDisconnect.addEventListener('click', disconnect);
     }
-    renderTopbarBadges();
+    renderUI();
   }
 
   document.addEventListener('DOMContentLoaded', bindForm);
@@ -229,7 +263,7 @@
     connect,
     disconnect,
     publishCmd,
-    getState: () => ({ ...state, connected: Boolean(client && client.connected && state.brokerStatus === 'connected') }),
+    getState: getSnapshot,
     subscribe: (fn) => {
       listeners.add(fn);
       return () => listeners.delete(fn);

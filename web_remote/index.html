@@ -7,34 +7,66 @@
 <link rel='stylesheet' href='style.css'>
 <link rel='stylesheet' href='alur.css'>
 <style>
+.section-mqtt {
+  max-width: 560px;
+  margin: 12px auto 0;
+  text-align: left;
+}
+.section-mqtt h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+.mqtt-sub {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #475569;
+}
 .mqtt-bar {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  margin-bottom: 14px;
-  padding: 12px 14px;
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 2px 6px rgba(0,0,0,.08);
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.mqtt-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.mqtt-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
 }
 .mqtt-bar input {
   min-height: 44px;
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   font-size: 14px;
+  width: 100%;
   min-width: 0;
-  flex: 1 1 160px;
+  box-sizing: border-box;
+}
+.mqtt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
 }
 .mqtt-bar .btn-mqtt {
+  flex: 1 1 140px;
   min-height: 44px;
   padding: 0 16px;
   border: none;
   border-radius: 6px;
   background: #0ea5e9;
   color: #fff;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -43,13 +75,25 @@
 .mqtt-bar .btn-mqtt:hover { background: #0284c7; }
 .mqtt-bar .btn-mqtt.putus { background: #64748b; }
 .mqtt-bar .btn-mqtt.putus:hover { background: #475569; }
+.mqtt-info-box {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #334155;
+}
 .badge-mqtt {
   display: inline-block;
   min-height: 32px;
   max-width: 100%;
   min-width: 0;
   padding: 6px 10px;
+  border: none;
   border-radius: 999px;
+  font-family: inherit;
   font-size: 12px;
   font-weight: 600;
   line-height: 20px;
@@ -59,6 +103,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   vertical-align: middle;
+  cursor: pointer;
 }
 .badge-mqtt.ok { background: #dcfce7; color: #166534; }
 .badge-mqtt.warn { background: #fef9c3; color: #854d0e; }
@@ -80,8 +125,13 @@
 .section-alur { margin-top: 12px; text-align: left; }
 .section-alur h2.section-title { margin: 4px 0 10px; font-size: 16px; }
 .topbar-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-body[data-view='dashboard'] [data-section='alur'] { display: none; }
-body[data-view='alur'] [data-section='dashboard'] { display: none; }
+.title-short { display: none; }
+body[data-view='dashboard'] [data-section='alur'],
+body[data-view='dashboard'] [data-section='mqtt'] { display: none; }
+body[data-view='alur'] [data-section='dashboard'],
+body[data-view='alur'] [data-section='mqtt'] { display: none; }
+body[data-view='mqtt'] [data-section='dashboard'],
+body[data-view='mqtt'] [data-section='alur'] { display: none; }
 #infoStatus.live { color: #15803d; }
 #infoStatus.sim { color: #1d4ed8; }
 #infoStatus.offline { color: #b91c1c; }
@@ -92,17 +142,12 @@ body[data-view='alur'] [data-section='dashboard'] { display: none; }
   .topbar { flex-wrap: wrap; }
   .topbar-status { max-width: 100%; }
 }
-@media (min-width: 641px) and (max-width: 768px) {
-  .mqtt-bar {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .mqtt-bar .btn-mqtt { width: 100%; }
-}
 @media (max-width: 640px) {
+  .title-full { display: none; }
+  .title-short { display: inline; }
   .topbar { flex-wrap: wrap; }
   .view-tabs { width: 100%; }
-  .view-btn { flex: 1 1 0; padding: 0 8px; font-size: 12px; min-height: 44px; }
+  .view-btn { flex: 1 1 0; padding: 0 6px; font-size: 12px; min-height: 40px; }
   .topbar-status {
     width: 100%;
     flex-wrap: nowrap;
@@ -117,19 +162,13 @@ body[data-view='alur'] [data-section='dashboard'] { display: none; }
   }
   #badgeAlat { flex: 0 0 auto; }
   .topbar-status .btn-csv { margin-left: auto; flex: 0 0 auto; }
-  .mqtt-bar {
-    flex-direction: column;
-    align-items: stretch;
-    padding: 10px 12px;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .mqtt-bar input { width: 100%; flex: none; font-size: 16px; }
-  .mqtt-bar .btn-mqtt { width: 100%; font-size: 14px; }
+  .section-mqtt { margin-top: 8px; }
+  .section-mqtt h2 { font-size: 15px; }
+  .mqtt-bar input { font-size: 16px; }
   .section-alur h2.section-title { font-size: 14px; margin: 2px 0 8px; }
 }
 @media (max-width: 360px) {
-  .view-btn { min-height: 40px; font-size: 11px; padding: 0 6px; }
+  .view-btn { min-height: 38px; font-size: 11px; padding: 0 4px; }
   .badge-mqtt { min-height: 28px; padding: 4px 7px; font-size: 10.5px; line-height: 18px; }
 }
 </style>
@@ -138,11 +177,12 @@ body[data-view='alur'] [data-section='dashboard'] { display: none; }
 <div class='topbar'>
   <div class='view-tabs' role='tablist' aria-label='Tampilan halaman'>
     <button type='button' class='view-btn active' role='tab' aria-selected='true' data-view='dashboard'>Dashboard</button>
-    <button type='button' class='view-btn' role='tab' aria-selected='false' data-view='alur'>Alur Sistem</button>
+    <button type='button' class='view-btn' role='tab' aria-selected='false' data-view='alur'>Alur</button>
+    <button type='button' class='view-btn' role='tab' aria-selected='false' data-view='mqtt'>MQTT</button>
   </div>
   <div class='topbar-status'>
-    <span id='badgeBroker' class='badge-mqtt'>MQTT: Terputus</span>
-    <span id='badgeAlat' class='badge-mqtt'>Alat: -</span>
+    <button type='button' id='badgeBroker' class='badge-mqtt' title='Buka pengaturan koneksi MQTT'>MQTT: Terputus</button>
+    <button type='button' id='badgeAlat' class='badge-mqtt' title='Buka pengaturan koneksi MQTT'>Alat: -</button>
     <button type='button' class='btn-csv' onclick='downloadCSV()' aria-label='Unduh laporan CSV' title='Unduh laporan CSV'>
       <svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'></path><polyline points='7 10 12 15 17 10'></polyline><line x1='12' y1='15' x2='12' y2='3'></line></svg><span class='txt'>CSV</span>
     </button>
@@ -150,15 +190,7 @@ body[data-view='alur'] [data-section='dashboard'] { display: none; }
 </div>
 
 <main class='wrap'>
-  <h1>Monitoring &amp; Alur Irigasi Sawah IoT (MQTT Remote)</h1>
-
-  <form id='formMqtt' class='mqtt-bar' autocomplete='off'>
-    <input type='text' id='mqttHost' placeholder='Host EMQX' aria-label='Host EMQX' inputmode='url' autocapitalize='none' autocorrect='off' spellcheck='false' required>
-    <input type='text' id='mqttUser' placeholder='Username Browser EMQX' aria-label='Username Browser EMQX' autocapitalize='none' autocorrect='off' spellcheck='false' required>
-    <input type='password' id='mqttPass' placeholder='Password' aria-label='Password EMQX' autocapitalize='none' autocorrect='off' spellcheck='false' required>
-    <button type='submit' id='btnConnect' class='btn-mqtt'>Hubungkan</button>
-    <button type='button' id='btnDisconnect' class='btn-mqtt putus' hidden>Putus</button>
-  </form>
+  <h1><span class='title-full'>Monitoring &amp; Alur Irigasi Sawah IoT</span><span class='title-short'>Irigasi Sawah IoT</span></h1>
 
   <section data-section='dashboard'>
     <div class='container'>
@@ -167,7 +199,7 @@ body[data-view='alur'] [data-section='dashboard'] { display: none; }
         <div class='nilai'><span id='val_tanah'>0</span> %</div>
       </div>
       <div class='card'>
-        <h2><svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='#17a2b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 2.69l5.66a8 8 0 1 1-11.31 0z'></path></svg>Air Sungai</h2>
+        <h2><svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='#17a2b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z'></path></svg>Air Sungai</h2>
         <div class='nilai' id='val_air'>Memuat...</div>
       </div>
       <div class='card'>
@@ -350,6 +382,30 @@ body[data-view='alur'] [data-section='dashboard'] { display: none; }
     </section>
   </section>
 
+  <section class='panel section-mqtt' data-section='mqtt' aria-labelledby='judulMqtt'>
+    <h2 id='judulMqtt'>Koneksi Broker MQTT</h2>
+    <p class='mqtt-sub'>Hubungkan browser ke EMQX Cloud (WSS port 8084) untuk memantau dan mengontrol ESP32 dari jarak jauh.</p>
+    <form id='formMqtt' class='mqtt-bar' autocomplete='off'>
+      <div class='mqtt-field'>
+        <label for='mqttHost'>Host Broker EMQX</label>
+        <input type='text' id='mqttHost' placeholder='contoh: j28dfe0c.aka.ap-southeast-1.emqxsl.com' inputmode='url' autocapitalize='none' autocorrect='off' spellcheck='false' required>
+      </div>
+      <div class='mqtt-field'>
+        <label for='mqttUser'>Username Browser</label>
+        <input type='text' id='mqttUser' placeholder='Username EMQX' autocapitalize='none' autocorrect='off' spellcheck='false' required>
+      </div>
+      <div class='mqtt-field'>
+        <label for='mqttPass'>Password</label>
+        <input type='password' id='mqttPass' placeholder='Password EMQX' autocapitalize='none' autocorrect='off' spellcheck='false' required>
+      </div>
+      <div class='mqtt-actions'>
+        <button type='submit' id='btnConnect' class='btn-mqtt'>Hubungkan</button>
+        <button type='button' id='btnDisconnect' class='btn-mqtt putus' hidden>Putus Koneksi</button>
+      </div>
+    </form>
+    <div id='mqttConnInfo' class='mqtt-info-box' role='status'>Status: Belum terhubung ke broker.</div>
+  </section>
+
   <dialog id='dlgKontrol' class='dlg'>
     <form method='dialog' id='formKontrol'>
       <h3 id='dlgJudul'>Konfirmasi</h3>
@@ -370,18 +426,22 @@ body[data-view='alur'] [data-section='dashboard'] { display: none; }
 <script src='script.js'></script>
 <script src='alur.js'></script>
 <script>
+window.setActiveView = function(view) {
+  const target = (view === 'alur' || view === 'mqtt') ? view : 'dashboard';
+  document.body.dataset.view = target;
+  document.querySelectorAll('.view-btn').forEach(b => {
+    const active = b.dataset.view === target;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+};
 document.addEventListener('DOMContentLoaded', () => {
-  const tabs = document.querySelectorAll('.view-btn');
-  tabs.forEach(btn => {
-    btn.addEventListener('click', () => {
-      const view = btn.dataset.view;
-      document.body.dataset.view = view;
-      tabs.forEach(b => {
-        const active = b === btn;
-        b.classList.toggle('active', active);
-        b.setAttribute('aria-selected', String(active));
-      });
-    });
+  document.querySelectorAll('.view-btn').forEach(btn => {
+    btn.addEventListener('click', () => window.setActiveView(btn.dataset.view));
+  });
+  ['badgeBroker', 'badgeAlat'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', () => window.setActiveView('mqtt'));
   });
 });
 </script>

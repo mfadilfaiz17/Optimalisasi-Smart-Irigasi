@@ -66,22 +66,6 @@
     const infoEl = document.getElementById('mqttConnInfo');
     const connected = isConnected();
 
-    if (state.brokerStatus === 'connecting') {
-      setBadge(brokerEl, 'MQTT: Menghubungkan', 'warn');
-      if (infoEl) infoEl.textContent = 'Status: Menghubungkan ke wss://' + state.config.host + ':8084/mqtt ...';
-    } else if (state.brokerStatus === 'reconnecting') {
-      setBadge(brokerEl, 'MQTT: Menyambung...', 'warn');
-      if (infoEl) infoEl.textContent = 'Status: Koneksi terputus, mencoba menyambung ulang ke broker...';
-    } else if (state.brokerStatus === 'error') {
-      setBadge(brokerEl, 'MQTT: Gagal', 'err');
-      if (infoEl) infoEl.textContent = 'Status: Gagal terhubung' + (state.brokerError ? ' (' + state.brokerError + ')' : '') + '. Periksa Host, Username, atau Password.';
-    } else if (connected) {
-      setBadge(brokerEl, 'MQTT: Terhubung', 'ok');
-    } else {
-      setBadge(brokerEl, 'MQTT: Terputus', '');
-      if (infoEl) infoEl.textContent = 'Status: Belum terhubung ke broker.';
-    }
-
     if (!connected) {
       setBadge(deviceEl, 'Alat: -', '');
     } else if (state.deviceOnline) {

@@ -63,8 +63,19 @@
   function renderUI() {
     const brokerEl = document.getElementById('badgeBroker');
     const deviceEl = document.getElementById('badgeAlat');
-    const infoEl = document.getElementById('mqttConnInfo');
     const connected = isConnected();
+
+    if (state.brokerStatus === 'connecting') {
+      setBadge(brokerEl, 'MQTT: Menghubungkan', 'warn');
+    } else if (state.brokerStatus === 'reconnecting') {
+      setBadge(brokerEl, 'MQTT: Menyambung...', 'warn');
+    } else if (state.brokerStatus === 'error') {
+      setBadge(brokerEl, 'MQTT: Gagal', 'err');
+    } else if (connected) {
+      setBadge(brokerEl, 'MQTT: Terhubung', 'ok');
+    } else {
+      setBadge(brokerEl, 'MQTT: Terputus', '');
+    }
 
     if (!connected) {
       setBadge(deviceEl, 'Alat: -', '');
